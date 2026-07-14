@@ -4,230 +4,73 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>拾光集 · 他山石下载器</title>
+<link rel="stylesheet" href="/static/css/style.css">
 <script src="/static/vis-network.min.js"></script>
-<style>
-/* ─── Reset & Base ─────────────────────────────────── */
-*{margin:0;padding:0;box-sizing:border-box}
-:root{
-  --bg:#0f0f13;--bg2:#16161d;--bg3:#1e1e28;--bg4:#262633;
-  --fg:#e4e4ed;--fg2:#9898ab;--fg3:#6a6a7d;
-  --accent:#6c5ce7;--accent2:#a29bfe;--green:#00b894;--red:#e17055;
-  --orange:#fdcb6e;--blue:#74b9ff;--border:#2d2d3d;
-  --radius:10px;--shadow:0 4px 24px rgba(0,0,0,.4);
-}
-html,body{height:100%;font-family:'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
-  background:var(--bg);color:var(--fg);overflow-x:hidden}
-a{color:var(--accent2);text-decoration:none}
-::-webkit-scrollbar{width:6px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
-
-/* ─── Layout ───────────────────────────────────────── */
-.app{display:flex;flex-direction:column;height:100vh}
-.header{display:flex;align-items:center;justify-content:space-between;
-  padding:12px 24px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0}
-.header h1{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
-.header h1 span{color:var(--accent)}
-.header-actions{display:flex;gap:8px}
-.main{flex:1;overflow-y:auto;padding:20px 24px}
-
-/* ─── Buttons ──────────────────────────────────────── */
-.btn{padding:8px 16px;border:none;border-radius:var(--radius);cursor:pointer;
-  font-size:13px;font-weight:600;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
-.btn-primary{background:var(--accent);color:#fff}
-.btn-primary:hover{background:var(--accent2);color:#111}
-.btn-ghost{background:var(--bg3);color:var(--fg2);border:1px solid var(--border)}
-.btn-ghost:hover{background:var(--bg4);color:var(--fg)}
-.btn-danger{background:var(--red);color:#fff}
-.btn-danger:hover{opacity:.85}
-.btn-sm{padding:5px 10px;font-size:12px}
-.btn:disabled{opacity:.4;cursor:not-allowed}
-.icon-btn{width:34px;height:34px;border-radius:var(--radius);border:1px solid var(--border);
-  background:var(--bg3);color:var(--fg2);cursor:pointer;display:flex;align-items:center;
-  justify-content:center;transition:all .2s;font-size:16px}
-.icon-btn:hover{background:var(--bg4);color:var(--fg)}
-
-/* ─── Tabs ─────────────────────────────────────────── */
-.tabs{display:flex;gap:4px;margin-bottom:20px;background:var(--bg2);
-  padding:4px;border-radius:var(--radius);width:fit-content}
-.tab{padding:8px 20px;border-radius:8px;cursor:pointer;font-size:13px;
-  font-weight:600;color:var(--fg3);transition:all .2s;border:none;background:none}
-.tab.active{background:var(--accent);color:#fff}
-.tab:hover:not(.active){color:var(--fg)}
-
-/* ─── Input Area ───────────────────────────────────── */
-.input-section{background:var(--bg2);border-radius:var(--radius);padding:20px;
-  margin-bottom:20px;border:1px solid var(--border)}
-.input-row{display:flex;gap:10px;margin-bottom:12px}
-.input-row:last-child{margin-bottom:0}
-.url-input{flex:1;padding:12px 16px;border-radius:var(--radius);border:1px solid var(--border);
-  background:var(--bg);color:var(--fg);font-size:14px;outline:none;transition:border .2s}
-.url-input:focus{border-color:var(--accent)}
-.url-input::placeholder{color:var(--fg3)}
-select,input[type="text"],input[type="number"]{padding:10px 12px;border-radius:var(--radius);
-  border:1px solid var(--border);background:var(--bg);color:var(--fg);font-size:13px;outline:none}
-select:focus,input:focus{border-color:var(--accent)}
-label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
-.option-group{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
-.option-group>div{min-width:120px}
-.checkbox-wrap{display:flex;align-items:center;gap:6px;padding:10px 0}
-.checkbox-wrap input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent)}
-
-/* ─── Parse Result ─────────────────────────────────── */
-.parse-result{background:var(--bg3);border-radius:var(--radius);padding:16px;
-  margin-top:12px;display:none;border:1px solid var(--border)}
-.parse-result.show{display:block}
-.parse-info{display:flex;gap:16px}
-.parse-thumb{width:180px;height:100px;border-radius:8px;object-fit:cover;background:var(--bg)}
-.parse-meta h3{font-size:15px;margin-bottom:6px}
-.parse-meta p{font-size:12px;color:var(--fg2);line-height:1.6}
-.parse-meta .tag{display:inline-block;padding:2px 8px;border-radius:4px;
-  background:var(--bg4);color:var(--accent2);font-size:11px;margin:2px}
-
-/* ─── Task Cards ───────────────────────────────────── */
-.task-list{display:flex;flex-direction:column;gap:10px}
-.task-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
-  padding:16px;display:flex;gap:14px;align-items:center;transition:border .2s}
-.task-card:hover{border-color:var(--accent)}
-.task-thumb{width:80px;height:50px;border-radius:6px;object-fit:cover;background:var(--bg3);flex-shrink:0}
-.task-info{flex:1;min-width:0}
-.task-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.task-sub{font-size:11px;color:var(--fg3);margin-top:3px;display:flex;gap:10px}
-.progress-bar{height:6px;background:var(--bg4);border-radius:3px;margin-top:8px;overflow:hidden}
-.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));
-  border-radius:3px;transition:width .3s;width:0}
-.task-actions{display:flex;gap:6px;flex-shrink:0}
-.status-badge{padding:3px 8px;border-radius:4px;font-size:11px;font-weight:600}
-.status-pending{background:var(--bg4);color:var(--fg3)}
-.status-downloading{background:rgba(108,92,231,.2);color:var(--accent2)}
-.status-completed{background:rgba(0,184,148,.15);color:var(--green)}
-.status-failed{background:rgba(225,112,85,.15);color:var(--red)}
-.status-cancelled{background:rgba(253,203,110,.15);color:var(--orange)}
-
-/* ─── History ──────────────────────────────────────── */
-.history-table{width:100%;border-collapse:collapse}
-.history-table th{text-align:left;padding:10px 12px;font-size:12px;color:var(--fg3);
-  border-bottom:1px solid var(--border);font-weight:600}
-.history-table td{padding:10px 12px;font-size:13px;border-bottom:1px solid var(--border);
-  max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.history-table tr:hover td{background:var(--bg3)}
-.search-box{padding:10px 14px;border-radius:var(--radius);border:1px solid var(--border);
-  background:var(--bg);color:var(--fg);font-size:13px;width:260px;outline:none}
-.search-box:focus{border-color:var(--accent)}
-
-/* ─── Settings Modal ───────────────────────────────── */
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;
-  display:none;align-items:center;justify-content:center}
-.modal-overlay.show{display:flex}
-.modal{background:var(--bg2);border:1px solid var(--border);border-radius:14px;
-  padding:24px;width:520px;max-height:80vh;overflow-y:auto;box-shadow:var(--shadow)}
-.modal h2{font-size:16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between}
-.modal .form-row{margin-bottom:14px}
-.modal .form-row input,.modal .form-row select{width:100%}
-.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
-
-/* ─── Empty State ──────────────────────────────────── */
-.empty{text-align:center;padding:60px 20px;color:var(--fg3)}
-.empty-icon{font-size:48px;margin-bottom:12px}
-.empty p{font-size:14px}
-
-/* ─── Inline Status Messages ───────────────────────── */
-.inline-msg{padding:10px 14px;border-radius:8px;font-size:13px;margin-top:10px;
-  line-height:1.6;white-space:pre-line;display:none;word-break:break-all}
-.inline-msg.show{display:block}
-.inline-msg-success{background:rgba(0,184,148,.12);color:var(--green);border:1px solid rgba(0,184,148,.25)}
-.inline-msg-error{background:rgba(225,112,85,.12);color:var(--red);border:1px solid rgba(225,112,85,.25)}
-.inline-msg-info{background:rgba(108,92,231,.12);color:var(--accent2);border:1px solid rgba(108,92,231,.25)}
-.inline-msg-warning{background:rgba(253,203,110,.12);color:var(--orange);border:1px solid rgba(253,203,110,.25)}
-
-/* ─── Entries with checkboxes ──────────────────────── */
-.entries-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-.entries-toolbar label { display: flex; align-items: center; gap: 6px; color: var(--fg2); font-size: 13px; }
-.entries-list { max-height: 400px; overflow-y: auto; }
-.entry-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; cursor: pointer; transition: background 0.15s; }
-.entry-item:hover { background: var(--bg3); }
-.entry-check { accent-color: var(--accent); }
-.entry-idx { color: var(--fg3); font-size: 12px; min-width: 24px; }
-.entry-title { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.entry-dur { color: var(--fg3); font-size: 12px; }
-
-/* ─── Task status colors ───────────────────────────── */
-.task-status { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
-.task-status.pending { background: var(--bg4); color: var(--fg3); }
-.task-status.downloading { background: rgba(116,185,255,0.15); color: var(--blue); }
-.task-status.completed { background: rgba(0,184,148,0.15); color: var(--green); }
-.task-status.failed { background: rgba(225,112,85,0.15); color: var(--red); }
-.task-status.cancelled { background: var(--bg4); color: var(--fg3); }
-.task-file { font-size: 11px; color: var(--fg3); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-file-path { display: flex; align-items: center; gap: 4px; margin-top: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
-.task-file-path .path-text { flex: 1; font-size: 11px; color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Consolas, 'Courier New', monospace; }
-.icon-btn-sm { width: 24px; height: 24px; border: none; border-radius: 4px; background: transparent; color: var(--fg3); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; transition: all .15s; padding: 0; }
-.icon-btn-sm:hover { background: var(--bg3); color: var(--fg); }
-.icon-btn-sm.copied { color: var(--green); }
-
-/* ─── Graph UI ──────────────────────────────────────── */
-.graph-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.graph-header select { flex: 1; min-width: 160px; max-width: 300px; background: var(--bg3); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; font-size: 13px; }
-.graph-header .graph-actions { display: flex; gap: 6px; }
-.graph-toolbar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
-.graph-toolbar select { background: var(--bg3); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; font-size: 13px; }
-.graph-toolbar input { background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; font-size: 13px; }
-.node-detail-panel { position: fixed; right: 0; top: 0; width: 360px; height: 100vh; background: var(--bg2); border-left: 1px solid var(--border); z-index: 200; padding: 20px; overflow-y: auto; box-shadow: -4px 0 24px rgba(0,0,0,.3); display: none; }
-.node-detail-panel.show { display: block; }
-.node-detail-panel h3 { font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
-.node-detail-panel .detail-row { margin-bottom: 10px; }
-.node-detail-panel .detail-label { font-size: 11px; color: var(--fg3); margin-bottom: 2px; }
-.node-detail-panel .detail-value { font-size: 13px; color: var(--fg); word-break: break-all; }
-.node-detail-panel .edge-list { margin-top: 12px; }
-.node-detail-panel .edge-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--bg3); border-radius: 6px; margin-bottom: 4px; font-size: 12px; }
-.node-detail-panel .edge-item .edge-rel { color: var(--accent2); font-weight: 600; }
-.node-detail-panel .edge-item .edge-target { color: var(--fg); flex: 1; }
-.graph-stats { display: flex; gap: 16px; font-size: 12px; color: var(--fg3); margin-bottom: 8px; }
-.graph-stats span { display: flex; align-items: center; gap: 4px; }
-.graph-stats .count { color: var(--accent2); font-weight: 600; }
-.kv-editor { border: 1px solid var(--border); border-radius: 8px; padding: 8px; max-height: 200px; overflow-y: auto; }
-.kv-row { display: flex; gap: 6px; margin-bottom: 4px; align-items: center; }
-.kv-row input { flex: 1; padding: 4px 8px; font-size: 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
-.kv-row button { width: 22px; height: 22px; border: none; border-radius: 4px; background: var(--red); color: #fff; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; }
-.modal .form-row textarea { width: 100%; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-size: 13px; resize: vertical; min-height: 60px; font-family: inherit; }
-
-/* ─── Responsive ───────────────────────────────────── */
-@media(max-width:768px){
-  .header{padding:10px 14px}
-  .main{padding:14px}
-  .input-row{flex-direction:column}
-  .parse-info{flex-direction:column}
-  .parse-thumb{width:100%;height:160px}
-  .option-group{flex-direction:column}
-  .task-card{flex-direction:column;align-items:stretch}
-  .task-thumb{width:100%;height:120px}
-}
-</style>
 </head>
 <body>
 <div class="app">
-  <!-- Header -->
-  <div class="header">
-    <h1><span>拾光集</span> · 他山石下载器</h1>
-    <div class="header-actions">
-      <button class="icon-btn" onclick="showSystemInfo()" title="系统信息">&#9432;</button>
-      <button class="icon-btn" onclick="openLogViewer()" title="调试日志">&#128196;</button>
-      <button class="icon-btn" onclick="openSettings()" title="设置">&#9881;</button>
+  <!-- ═══ Sidebar ═══ -->
+  <div class="sidebar">
+    <div class="sidebar-brand">
+      <h1><span class="accent">拾光集</span></h1>
+      <div class="version">v1.0.0 · 他山石</div>
+    </div>
+
+    <div class="sidebar-section">下载中心</div>
+    <button class="nav-item active" data-page="download">
+      <span class="nav-icon">&#128229;</span><span class="nav-text">下载</span>
+    </button>
+    <button class="nav-item" data-page="queue">
+      <span class="nav-icon">&#128203;</span><span class="nav-text">队列</span>
+      <span class="nav-badge" id="queue-badge"></span>
+    </button>
+    <button class="nav-item" data-page="history">
+      <span class="nav-icon">&#128337;</span><span class="nav-text">历史</span>
+    </button>
+
+    <div class="sidebar-section">知识图谱</div>
+    <button class="nav-item" data-page="graph-browse">
+      <span class="nav-icon">&#128376;</span><span class="nav-text">图谱浏览</span>
+    </button>
+
+    <div class="sidebar-section">智能阅读</div>
+    <button class="nav-item coming-soon">
+      <span class="nav-icon">&#128214;</span><span class="nav-text">阅读器</span>
+      <span class="nav-badge">Phase 2</span>
+    </button>
+
+    <div class="sidebar-section">AI 创作</div>
+    <button class="nav-item coming-soon">
+      <span class="nav-icon">&#9998;</span><span class="nav-text">创作工坊</span>
+      <span class="nav-badge">Phase 3</span>
+    </button>
+    <button class="nav-item coming-soon">
+      <span class="nav-icon">&#128640;</span><span class="nav-text">发布管理</span>
+      <span class="nav-badge">Phase 3</span>
+    </button>
+
+    <div class="sidebar-footer">
+      <button class="nav-item" data-page="settings">
+        <span class="nav-icon">&#9881;</span><span class="nav-text">设置</span>
+      </button>
+      <button class="icon-btn" onclick="showSystemInfo()" title="系统信息" style="width:100%;justify-content:center;margin-top:4px">
+        &#9432;
+      </button>
     </div>
   </div>
 
-  <!-- Main Content -->
-  <div class="main">
-    <!-- Tabs -->
-    <div class="tabs">
-      <button class="tab active" onclick="switchTab('download')">下载</button>
-      <button class="tab" onclick="switchTab('queue')">队列 <span id="queue-count"></span></button>
-      <button class="tab" onclick="switchTab('history')">历史</button>
-      <button class="tab" onclick="switchTab('graph')">🕸 图谱</button>
-    </div>
+  <!-- ═══ Main Content ═══ -->
+  <div class="main-content">
 
-    <!-- Tab: Download -->
-    <div id="tab-download">
+    <!-- ── Page: Download ── -->
+    <div class="page active" id="page-download">
+      <div class="page-header">
+        <h2>&#128229; 下载</h2>
+        <div style="display:flex;gap:6px">
+          <button class="icon-btn" onclick="openLogViewer()" title="调试日志">&#128196;</button>
+        </div>
+      </div>
+
       <div class="input-section">
         <div class="input-row">
           <input type="text" class="url-input" id="url-input" placeholder="粘贴链接，例: https://www.bilibili.com/video/BV1xx411c7mD" autofocus>
@@ -249,7 +92,6 @@ label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
           <span style="color:var(--fg2);cursor:pointer" onclick="document.getElementById('url-input').value='https://www.douyin.com/video/1234567890'">抖音</span>
           &nbsp;点链接可自动填入
         </div>
-
         <div class="option-group">
           <div>
             <label>格式</label>
@@ -288,26 +130,19 @@ label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
             </div>
           </div>
         </div>
-
         <div style="margin-top:8px">
           <label>下载目录（留空使用设置中的默认路径）</label>
           <input type="text" class="url-input" id="custom-download-dir" placeholder="例: D:\Downloads\B站合集" style="margin-top:4px">
         </div>
-
         <div style="margin-top:8px">
           <label>标题过滤（配合播放列表/UP主页使用）</label>
           <input type="text" class="url-input" id="keyword-filter" placeholder="例: 原神, 崩坏 → 含任一即下载" style="margin-top:4px">
           <div style="font-size:11px;color:var(--fg3);margin-top:3px;line-height:1.6">
             逗号分隔=任一命中(OR)，<code style="color:var(--fg2)">&amp;</code>连接=全部命中(AND)，
             <code style="color:var(--fg2)">!</code>前缀=排除，支持正则。留空不过滤。
-            填入关键词时自动启用列表模式，默认最多扫描100个视频。
           </div>
         </div>
-
-        <!-- 内联状态消息 -->
         <div class="inline-msg" id="download-msg"></div>
-
-        <!-- Parse Result -->
         <div class="parse-result" id="parse-result">
           <div class="parse-info">
             <img class="parse-thumb" id="parse-thumb" src="" alt="">
@@ -322,12 +157,15 @@ label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
         </div>
       </div>
 
-      <!-- Active tasks preview -->
       <div id="active-tasks"></div>
     </div>
 
-    <!-- Tab: Queue -->
-    <div id="tab-queue" style="display:none">
+    <!-- ── Page: Queue ── -->
+    <div class="page" id="page-queue">
+      <div class="page-header">
+        <h2>&#128203; 下载队列</h2>
+        <button class="btn btn-ghost btn-sm" onclick="renderTasks()">刷新</button>
+      </div>
       <div class="task-list" id="task-list">
         <div class="empty">
           <div class="empty-icon">&#128229;</div>
@@ -336,11 +174,14 @@ label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
       </div>
     </div>
 
-    <!-- Tab: History -->
-    <div id="tab-history" style="display:none">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-        <input type="text" class="search-box" id="history-search" placeholder="搜索历史记录..." oninput="debounceLoadHistory()">
-        <button class="btn btn-ghost btn-sm" onclick="loadHistory()">刷新</button>
+    <!-- ── Page: History ── -->
+    <div class="page" id="page-history">
+      <div class="page-header">
+        <h2>&#128337; 下载历史</h2>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="text" class="search-box" id="history-search" placeholder="搜索历史记录..." oninput="debounceLoadHistory()">
+          <button class="btn btn-ghost btn-sm" onclick="loadHistory()">刷新</button>
+        </div>
       </div>
       <div id="history-content">
         <div class="empty">
@@ -350,9 +191,11 @@ label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
       </div>
     </div>
 
-    <!-- Tab: Knowledge Graph -->
-    <div id="tab-graph" style="display:none">
-      <!-- Graph Selector Header -->
+    <!-- ── Page: Graph Browse ── -->
+    <div class="page" id="page-graph-browse">
+      <div class="page-header">
+        <h2>&#128376; 知识图谱</h2>
+      </div>
       <div class="graph-header">
         <select id="graph-select" onchange="onGraphChange()">
           <option value="">加载中...</option>
@@ -365,7 +208,6 @@ label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
         </div>
       </div>
       <div class="graph-stats" id="graph-stats"></div>
-      <!-- Node/Edge Toolbar -->
       <div class="graph-toolbar">
         <select id="graph-filter-type" onchange="loadGraphData()">
           <option value="">全部类型</option>
@@ -380,206 +222,232 @@ label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
         <button class="btn btn-primary btn-sm" onclick="showAddNodeModal()">+ 节点</button>
         <button class="btn btn-ghost btn-sm" onclick="showAddEdgeModal()">+ 关系</button>
       </div>
-      <div id="graph-container" style="width:100%;height:calc(100vh - 260px);border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2)"></div>
+      <div id="graph-container" style="width:100%;height:calc(100vh - 310px);border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2)"></div>
       <div class="inline-msg" id="graph-msg"></div>
     </div>
 
-    <!-- Node Detail Panel (slide-in from right) -->
-    <div class="node-detail-panel" id="node-detail-panel">
-      <h3>
-        <span id="node-detail-title">节点详情</span>
-        <span style="display:flex;gap:4px">
-          <button class="btn btn-ghost btn-sm" onclick="showEditNodeModal()">编辑</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteCurrentNode()">删除</button>
-          <button class="icon-btn" onclick="closeNodeDetail()" style="width:28px;height:28px">&times;</button>
-        </span>
-      </h3>
-      <div id="node-detail-body"></div>
-    </div>
-
-    <!-- Create/Edit Graph Modal -->
-    <div class="modal-overlay" id="graph-modal">
-      <div class="modal" style="width:420px">
-        <h2 id="graph-modal-title">新建图谱 <button class="icon-btn" onclick="closeModal('graph-modal')" style="width:28px;height:28px">&times;</button></h2>
-        <div class="form-row">
-          <label>图谱名称</label>
-          <input type="text" id="graph-modal-name" placeholder="例: 编程学习笔记">
-        </div>
-        <div class="form-row">
-          <label>描述</label>
-          <textarea id="graph-modal-desc" placeholder="可选描述..."></textarea>
-        </div>
-        <div class="modal-actions">
-          <button class="btn btn-ghost" onclick="closeModal('graph-modal')">取消</button>
-          <button class="btn btn-primary" onclick="saveGraph()" id="graph-modal-save">创建</button>
-        </div>
-        <div class="inline-msg" id="graph-modal-msg"></div>
+    <!-- ── Page: Settings ── -->
+    <div class="page" id="page-settings">
+      <div class="page-header">
+        <h2>&#9881; 设置</h2>
+        <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
       </div>
-    </div>
 
-    <!-- Graph Relations Modal -->
-    <div class="modal-overlay" id="graph-rel-modal">
-      <div class="modal" style="width:500px">
-        <h2>图谱关系 <button class="icon-btn" onclick="closeModal('graph-rel-modal')" style="width:28px;height:28px">&times;</button></h2>
-        <div id="graph-rel-list" style="margin-bottom:12px"></div>
-        <div style="border-top:1px solid var(--border);padding-top:12px">
-          <h3 style="font-size:13px;margin-bottom:8px">添加关系</h3>
-          <div class="form-row">
-            <label>目标图谱</label>
-            <select id="rel-target-graph" style="width:100%"></select>
-          </div>
-          <div class="form-row">
-            <label>关系类型</label>
-            <select id="rel-type" style="width:100%">
-              <option value="related_to">关联 (related_to)</option>
-              <option value="parent_of">父级 (parent_of)</option>
-              <option value="subset_of">子集 (subset_of)</option>
-              <option value="depends_on">依赖 (depends_on)</option>
-            </select>
-          </div>
-          <button class="btn btn-primary btn-sm" onclick="addGraphRelation()">添加</button>
+      <div class="settings-section">
+        <h3>&#128190; 下载设置</h3>
+        <div class="form-row">
+          <label>默认下载路径</label>
+          <input type="text" id="set-download-dir" placeholder="留空使用默认路径">
         </div>
-        <div class="inline-msg" id="graph-rel-msg"></div>
+        <div class="form-row">
+          <label>最大并发下载数</label>
+          <input type="number" id="set-max-concurrent" min="1" max="8" value="2">
+        </div>
+        <div class="form-row">
+          <label>限速 (KB/s, 留空不限)</label>
+          <input type="text" id="set-speed-limit" placeholder="例: 500">
+        </div>
+        <div class="form-row">
+          <label>文件命名模板</label>
+          <input type="text" id="set-output-template" placeholder="%(title)s.%(ext)s">
+        </div>
       </div>
-    </div>
 
-    <!-- Add/Edit Node Modal -->
-    <div class="modal-overlay" id="node-modal">
-      <div class="modal" style="width:480px">
-        <h2 id="node-modal-title">添加节点 <button class="icon-btn" onclick="closeModal('node-modal')" style="width:28px;height:28px">&times;</button></h2>
+      <div class="settings-section">
+        <h3>&#127760; 网络设置</h3>
         <div class="form-row">
-          <label>名称</label>
-          <input type="text" id="node-modal-label" placeholder="节点名称">
+          <label>HTTP 代理</label>
+          <input type="text" id="set-proxy" placeholder="例: http://127.0.0.1:7890">
         </div>
         <div class="form-row">
-          <label>类型</label>
-          <select id="node-modal-type" style="width:100%">
-            <option value="topic">主题</option>
-            <option value="video">视频</option>
-            <option value="creator">UP主</option>
-            <option value="tag">标签</option>
-            <option value="custom">自定义</option>
+          <label>从浏览器提取 Cookie（推荐）</label>
+          <select id="set-cookie-browser" style="width:100%">
+            <option value="">不使用</option>
+            <option value="chrome">Chrome</option>
+            <option value="edge">Edge</option>
+            <option value="firefox">Firefox</option>
+            <option value="opera">Opera</option>
+            <option value="brave">Brave</option>
           </select>
-        </div>
-        <div class="form-row">
-          <label>路径（文件/目录）</label>
-          <input type="text" id="node-modal-path" placeholder="D:\notes\topic.md">
-        </div>
-        <div class="form-row">
-          <label>关联文件</label>
-          <input type="text" id="node-modal-file" placeholder="可选，关联的文件路径">
-        </div>
-        <div class="form-row">
-          <label>自定义属性</label>
-          <div class="kv-editor" id="node-modal-props">
-            <div class="kv-row">
-              <input type="text" placeholder="键" class="kv-key">
-              <input type="text" placeholder="值" class="kv-val">
-              <button onclick="this.parentElement.remove()" title="删除">&times;</button>
-            </div>
+          <div class="hint">
+            直接从浏览器读取登录态，<b style="color:var(--fg2)">不会生成文件</b>。<br>
+            前提：该浏览器已登录 B站/YouTube。保存设置后可测试是否生效。
           </div>
-          <button class="btn btn-ghost btn-sm" style="margin-top:4px" onclick="addKvRow()">+ 添加属性</button>
+          <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="testCookie()" id="btn-test-cookie">测试 Cookie 是否生效</button>
+          <div class="inline-msg" id="cookie-test-msg"></div>
         </div>
-        <div class="modal-actions">
-          <button class="btn btn-ghost" onclick="closeModal('node-modal')">取消</button>
-          <button class="btn btn-primary" onclick="saveNode()" id="node-modal-save">添加</button>
+        <div class="form-row">
+          <label>Cookie 文件路径（备选）</label>
+          <input type="text" id="set-cookie" placeholder="Netscape 格式 .txt 文件">
+          <div class="hint">如果浏览器提取不好用，可用插件 "Get cookies.txt LOCALLY" 导出 Cookie 文件后填路径。</div>
         </div>
-        <div class="inline-msg" id="node-modal-msg"></div>
+        <div class="form-row">
+          <label>ffmpeg 路径 (留空自动检测)</label>
+          <input type="text" id="set-ffmpeg" placeholder="ffmpeg.exe 所在路径">
+        </div>
       </div>
+
+      <div class="settings-section">
+        <h3>&#128272; 许可证</h3>
+        <div class="form-row">
+          <label>当前等级</label>
+          <div style="font-size:14px;color:var(--accent2);font-weight:600" id="license-tier">-</div>
+        </div>
+        <div class="form-row">
+          <label>机器 ID</label>
+          <div style="font-size:12px;font-family:monospace;color:var(--fg3)" id="machine-id">-</div>
+        </div>
+        <div class="form-row">
+          <label>节点上限</label>
+          <div style="font-size:13px;color:var(--fg2)" id="node-limit">-</div>
+        </div>
+        <div class="form-row">
+          <label>激活许可证</label>
+          <input type="text" id="license-key-input" placeholder="粘贴许可证密钥">
+          <button class="btn btn-primary btn-sm" style="margin-top:6px" onclick="activateLicense()">激活</button>
+          <div class="inline-msg" id="license-msg"></div>
+        </div>
+      </div>
+
+      <div class="inline-msg" id="settings-msg"></div>
     </div>
 
-    <!-- Add Edge Modal -->
-    <div class="modal-overlay" id="edge-modal">
-      <div class="modal" style="width:440px">
-        <h2>添加关系 <button class="icon-btn" onclick="closeModal('edge-modal')" style="width:28px;height:28px">&times;</button></h2>
-        <div class="form-row">
-          <label>源节点</label>
-          <select id="edge-source" style="width:100%"></select>
-        </div>
-        <div class="form-row">
-          <label>目标节点</label>
-          <select id="edge-target" style="width:100%"></select>
-        </div>
-        <div class="form-row">
-          <label>关系类型</label>
-          <input type="text" id="edge-rel-type" placeholder="例: related_to, created_by, belongs_to">
-        </div>
-        <div class="form-row">
-          <label>权重</label>
-          <input type="number" id="edge-weight" value="1" min="0.1" max="10" step="0.1">
-        </div>
-        <div class="modal-actions">
-          <button class="btn btn-ghost" onclick="closeModal('edge-modal')">取消</button>
-          <button class="btn btn-primary" onclick="saveEdge()">添加</button>
-        </div>
-        <div class="inline-msg" id="edge-modal-msg"></div>
-      </div>
-    </div>
-  </div>
+  </div><!-- /main-content -->
+</div><!-- /app -->
+
+<!-- ═══ Node Detail Panel (slide-in) ═══ -->
+<div class="node-detail-panel" id="node-detail-panel">
+  <h3>
+    <span id="node-detail-title">节点详情</span>
+    <span style="display:flex;gap:4px">
+      <button class="btn btn-ghost btn-sm" onclick="showEditNodeModal()">编辑</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteCurrentNode()">删除</button>
+      <button class="icon-btn" onclick="closeNodeDetail()" style="width:28px;height:28px">&times;</button>
+    </span>
+  </h3>
+  <div id="node-detail-body"></div>
 </div>
 
-<!-- Settings Modal -->
-<div class="modal-overlay" id="settings-modal">
-  <div class="modal">
-    <h2>设置 <button class="icon-btn" onclick="closeSettings()" style="width:28px;height:28px">&times;</button></h2>
+<!-- ═══ Graph Create/Edit Modal ═══ -->
+<div class="modal-overlay" id="graph-modal">
+  <div class="modal" style="width:420px">
+    <h2 id="graph-modal-title">新建图谱 <button class="icon-btn" onclick="closeModal('graph-modal')" style="width:28px;height:28px">&times;</button></h2>
     <div class="form-row">
-      <label>默认下载路径</label>
-      <input type="text" id="set-download-dir" placeholder="留空使用默认路径">
+      <label>图谱名称</label>
+      <input type="text" id="graph-modal-name" placeholder="例: 编程学习笔记">
     </div>
     <div class="form-row">
-      <label>最大并发下载数</label>
-      <input type="number" id="set-max-concurrent" min="1" max="8" value="2">
-    </div>
-    <div class="form-row">
-      <label>限速 (KB/s, 留空不限)</label>
-      <input type="text" id="set-speed-limit" placeholder="例: 500">
-    </div>
-    <div class="form-row">
-      <label>HTTP 代理</label>
-      <input type="text" id="set-proxy" placeholder="例: http://127.0.0.1:7890">
-    </div>
-    <div class="form-row">
-      <label>从浏览器提取 Cookie（推荐）</label>
-      <select id="set-cookie-browser" style="width:100%">
-        <option value="">不使用</option>
-        <option value="chrome">Chrome</option>
-        <option value="edge">Edge</option>
-        <option value="firefox">Firefox</option>
-        <option value="opera">Opera</option>
-        <option value="brave">Brave</option>
-      </select>
-      <div style="font-size:11px;color:var(--fg3);margin-top:4px;line-height:1.6">
-        直接从浏览器读取登录态，<b style="color:var(--fg2)">不会生成文件</b>，这是正常的。<br>
-        前提：该浏览器已登录 B站/YouTube。如果提取失败，试试先关闭浏览器再操作。<br>
-        保存设置后，可在下载页粘贴 B站链接点"解析"测试是否生效。
-      </div>
-      <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="testCookie()" id="btn-test-cookie">测试 Cookie 是否生效</button>
-      <div class="inline-msg" id="cookie-test-msg"></div>
-    </div>
-    <div class="form-row">
-      <label>Cookie 文件路径（备选）</label>
-      <input type="text" id="set-cookie" placeholder="Netscape 格式 .txt 文件">
-      <div style="font-size:11px;color:var(--fg3);margin-top:4px">
-        如果浏览器提取不好用，可用插件 "Get cookies.txt LOCALLY" 导出 Cookie 文件后填路径。
-      </div>
-    </div>
-    <div class="form-row">
-      <label>ffmpeg 路径 (留空自动检测)</label>
-      <input type="text" id="set-ffmpeg" placeholder="ffmpeg.exe 所在路径">
-    </div>
-    <div class="form-row">
-      <label>文件命名模板</label>
-      <input type="text" id="set-output-template" placeholder="%(title)s.%(ext)s">
+      <label>描述</label>
+      <textarea id="graph-modal-desc" placeholder="可选描述..."></textarea>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closeSettings()">取消</button>
-      <button class="btn btn-primary" onclick="saveSettings()">保存</button>
+      <button class="btn btn-ghost" onclick="closeModal('graph-modal')">取消</button>
+      <button class="btn btn-primary" onclick="saveGraph()" id="graph-modal-save">创建</button>
     </div>
-    <div class="inline-msg" id="settings-msg"></div>
+    <div class="inline-msg" id="graph-modal-msg"></div>
   </div>
 </div>
 
-<!-- Log Viewer Modal -->
+<!-- ═══ Graph Relations Modal ═══ -->
+<div class="modal-overlay" id="graph-rel-modal">
+  <div class="modal" style="width:500px">
+    <h2>图谱关系 <button class="icon-btn" onclick="closeModal('graph-rel-modal')" style="width:28px;height:28px">&times;</button></h2>
+    <div id="graph-rel-list" style="margin-bottom:12px"></div>
+    <div style="border-top:1px solid var(--border);padding-top:12px">
+      <h3 style="font-size:13px;margin-bottom:8px">添加关系</h3>
+      <div class="form-row">
+        <label>目标图谱</label>
+        <select id="rel-target-graph" style="width:100%"></select>
+      </div>
+      <div class="form-row">
+        <label>关系类型</label>
+        <select id="rel-type" style="width:100%">
+          <option value="related_to">关联 (related_to)</option>
+          <option value="parent_of">父级 (parent_of)</option>
+          <option value="subset_of">子集 (subset_of)</option>
+          <option value="depends_on">依赖 (depends_on)</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="addGraphRelation()">添加</button>
+    </div>
+    <div class="inline-msg" id="graph-rel-msg"></div>
+  </div>
+</div>
+
+<!-- ═══ Node Add/Edit Modal ═══ -->
+<div class="modal-overlay" id="node-modal">
+  <div class="modal" style="width:480px">
+    <h2 id="node-modal-title">添加节点 <button class="icon-btn" onclick="closeModal('node-modal')" style="width:28px;height:28px">&times;</button></h2>
+    <div class="form-row">
+      <label>名称</label>
+      <input type="text" id="node-modal-label" placeholder="节点名称">
+    </div>
+    <div class="form-row">
+      <label>类型</label>
+      <select id="node-modal-type" style="width:100%">
+        <option value="topic">主题</option>
+        <option value="video">视频</option>
+        <option value="creator">UP主</option>
+        <option value="tag">标签</option>
+        <option value="custom">自定义</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>路径（文件/目录）</label>
+      <input type="text" id="node-modal-path" placeholder="D:\notes\topic.md">
+    </div>
+    <div class="form-row">
+      <label>关联文件</label>
+      <input type="text" id="node-modal-file" placeholder="可选，关联的文件路径">
+    </div>
+    <div class="form-row">
+      <label>自定义属性</label>
+      <div class="kv-editor" id="node-modal-props">
+        <div class="kv-row">
+          <input type="text" placeholder="键" class="kv-key">
+          <input type="text" placeholder="值" class="kv-val">
+          <button onclick="this.parentElement.remove()" title="删除">&times;</button>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" style="margin-top:4px" onclick="addKvRow()">+ 添加属性</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('node-modal')">取消</button>
+      <button class="btn btn-primary" onclick="saveNode()" id="node-modal-save">添加</button>
+    </div>
+    <div class="inline-msg" id="node-modal-msg"></div>
+  </div>
+</div>
+
+<!-- ═══ Edge Add Modal ═══ -->
+<div class="modal-overlay" id="edge-modal">
+  <div class="modal" style="width:440px">
+    <h2>添加关系 <button class="icon-btn" onclick="closeModal('edge-modal')" style="width:28px;height:28px">&times;</button></h2>
+    <div class="form-row">
+      <label>源节点</label>
+      <select id="edge-source" style="width:100%"></select>
+    </div>
+    <div class="form-row">
+      <label>目标节点</label>
+      <select id="edge-target" style="width:100%"></select>
+    </div>
+    <div class="form-row">
+      <label>关系类型</label>
+      <input type="text" id="edge-rel-type" placeholder="例: related_to, created_by, belongs_to">
+    </div>
+    <div class="form-row">
+      <label>权重</label>
+      <input type="number" id="edge-weight" value="1" min="0.1" max="10" step="0.1">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('edge-modal')">取消</button>
+      <button class="btn btn-primary" onclick="saveEdge()">添加</button>
+    </div>
+    <div class="inline-msg" id="edge-modal-msg"></div>
+  </div>
+</div>
+
+<!-- ═══ Log Viewer Modal ═══ -->
 <div class="modal-overlay" id="log-modal">
   <div class="modal" style="width:720px;max-height:85vh">
     <h2>
@@ -587,7 +455,7 @@ label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
       <span style="display:flex;gap:6px">
         <button class="btn btn-ghost btn-sm" onclick="refreshLogs()">刷新</button>
         <a class="btn btn-ghost btn-sm" href="/api/logs/file" target="_blank" style="text-decoration:none">下载完整日志</a>
-        <button class="icon-btn" onclick="closeLogViewer()" style="width:28px;height:28px">&times;</button>
+        <button class="icon-btn" onclick="closeModal('log-modal')" style="width:28px;height:28px">&times;</button>
       </span>
     </h2>
     <div style="font-size:11px;color:var(--fg3);margin-bottom:8px" id="log-info"></div>
@@ -597,1019 +465,10 @@ label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
   </div>
 </div>
 
-<script>
-/* ─── State ──────────────────────────────────────────── */
-let ws = null;
-let tasks = {};
-let parseData = null;
-let historyTimer = null;
-
-/* ─── WebSocket ──────────────────────────────────────── */
-function connectWs() {
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(`${proto}//${location.host}/ws`);
-
-  ws.onmessage = (e) => {
-    const msg = JSON.parse(e.data);
-    if (msg.type === 'init') {
-      tasks = {};
-      (msg.data.tasks || []).forEach(t => tasks[t.id] = t);
-      renderTasks();
-    } else if (msg.type === 'task_added' || msg.type === 'task_update') {
-      const t = msg.data;
-      tasks[t.id] = t;
-      renderTasks();
-      updateQueueCount();
-    }
-  };
-
-  ws.onclose = () => setTimeout(connectWs, 2000);
-  ws.onerror = () => ws.close();
-
-  // Heartbeat
-  setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 25000);
-}
-
-/* ─── API Calls ──────────────────────────────────────── */
-async function api(url, opts = {}) {
-  const res = await fetch(url, {
-    headers: {'Content-Type': 'application/json'},
-    ...opts,
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
-  const ct = res.headers.get('content-type') || '';
-  if (ct.includes('application/json')) {
-    const data = await res.json();
-    if (!res.ok && !data.error) data.error = `服务器错误 (${res.status})`;
-    return data;
-  }
-  const text = await res.text();
-  if (!res.ok) return { error: text || `服务器错误 (${res.status})` };
-  return { result: text };
-}
-
-async function parseUrl() {
-  const url = document.getElementById('url-input').value.trim();
-  if (!url) { showMsg('download-msg', '请输入链接', 'error'); return; }
-
-  const btn = document.getElementById('btn-parse');
-  btn.disabled = true;
-  btn.textContent = '解析中...';
-  showMsg('download-msg', '正在解析...', 'info');
-
-  try {
-    const fetchCount = document.getElementById('fetch-count')?.value || 50;
-    const data = await api('/api/parse', { method: 'POST', body: { url, fetch_count: parseInt(fetchCount) } });
-    if (data.error) {
-      showMsg('download-msg', data.error, 'error');
-      return;
-    }
-    parseData = data;
-    showParseResult(data);
-    showMsg('download-msg', '解析成功：' + (data.title || ''), 'success');
-    autoHideMsg('download-msg', 'success');
-  } catch (e) {
-    showMsg('download-msg', '解析请求失败: ' + e.message, 'error');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '解析';
-  }
-}
-
-async function quickDownload() {
-  const url = document.getElementById('url-input').value.trim();
-  if (!url) { showMsg('download-msg', '请输入链接', 'error'); return; }
-  await startDownload(url, parseData);
-}
-
-async function startDownload(url, info = null) {
-  const payload = {
-    url,
-    format: document.getElementById('format-select').value,
-    embed_subtitles: document.getElementById('chk-subs').checked,
-    embed_thumbnail: document.getElementById('chk-thumb').checked,
-    playlist: document.getElementById('chk-playlist').checked,
-    keyword_filter: document.getElementById('keyword-filter').value.trim(),
-    download_dir: document.getElementById('custom-download-dir').value.trim(),
-    title: info?.title || '',
-    thumbnail: info?.thumbnail || '',
-    duration: info?.duration || 0,
-  };
-
-  try {
-    const res = await api('/api/download', { method: 'POST', body: payload });
-    if (res.error) { showMsg('download-msg', res.error, 'error'); return; }
-    showMsg('download-msg', '已加入下载队列', 'success');
-    autoHideMsg('download-msg', 'success');
-    switchTab('queue');
-  } catch (e) {
-    showMsg('download-msg', '创建下载失败: ' + e.message, 'error');
-  }
-}
-
-async function cancelTask(id) {
-  await api(`/api/tasks/${id}`, { method: 'DELETE' });
-}
-
-async function removeTask(id) {
-  await api(`/api/tasks/${id}/remove`, { method: 'POST' });
-  delete tasks[id];
-  renderTasks();
-}
-
-/* ─── Render ─────────────────────────────────────────── */
-function showParseResult(data) {
-  const el = document.getElementById('parse-result');
-  el.classList.add('show');
-  document.getElementById('parse-thumb').src = data.thumbnail || '';
-  document.getElementById('parse-title').textContent = data.title || '未知';
-  document.getElementById('parse-uploader').textContent =
-    `${data.uploader || ''} ${data.duration ? '· ' + formatDuration(data.duration) : ''}` +
-    (data.is_playlist ? ` · 播放列表 (${data.playlist_count} 个视频)` : '');
-  document.getElementById('parse-desc').textContent = data.description ? data.description.slice(0, 200) : '';
-
-  const tags = document.getElementById('parse-tags');
-  tags.innerHTML = '';
-  if (data.subtitles?.length) {
-    data.subtitles.forEach(s => tags.innerHTML += `<span class="tag">字幕: ${s}</span>`);
-  }
-  if (data.auto_subtitles?.length) {
-    data.auto_subtitles.slice(0, 5).forEach(s => tags.innerHTML += `<span class="tag">自动字幕: ${s}</span>`);
-  }
-
-  // 频道/播放列表：显示视频列表（带复选框）
-  const entriesEl = document.getElementById('parse-entries');
-  if (data.is_playlist && data.entries && data.entries.length > 0) {
-    entriesEl.innerHTML = `
-      <div class="entries-toolbar">
-        <label><input type="checkbox" id="select-all-entries" onchange="toggleAllEntries(this.checked)" checked> 全选</label>
-        <input type="text" id="entry-filter" placeholder="过滤标题..." class="url-input" style="width:180px" oninput="filterEntries()">
-        <span id="selected-count">${data.entries.length} 个已选</span>
-        <button class="btn btn-primary btn-sm" onclick="batchDownloadSelected()">下载选中 (${data.entries.length})</button>
-      </div>
-      <div class="entries-list">
-        ${data.entries.map((e, i) => `
-          <label class="entry-item" data-title="${(e.title||'').toLowerCase()}">
-            <input type="checkbox" class="entry-check" data-url="${e.webpage_url||''}" data-title="${e.title||''}" data-thumbnail="${e.thumbnail||''}" data-duration="${e.duration||0}" checked onchange="updateSelectedCount()">
-            <span class="entry-idx">${i+1}</span>
-            <span class="entry-title">${e.title || '未知'}</span>
-            <span class="entry-dur">${e.duration ? formatDuration(e.duration) : ''}</span>
-          </label>
-        `).join('')}
-      </div>
-    `;
-    entriesEl.style.display = 'block';
-  } else {
-    entriesEl.style.display = 'none';
-  }
-}
-
-function renderTasks() {
-  const list = document.getElementById('task-list');
-  const active = document.getElementById('active-tasks');
-  const arr = Object.values(tasks).sort((a, b) => b.created_at - a.created_at);
-
-  if (arr.length === 0) {
-    const empty = '<div class="empty"><div class="empty-icon">&#128229;</div><p>暂无下载任务</p></div>';
-    list.innerHTML = empty;
-    active.innerHTML = '';
-    return;
-  }
-
-  const html = arr.map(t => `
-    <div class="task-card">
-      ${t.thumbnail ? `<img class="task-thumb" src="${t.thumbnail}" alt="">` : '<div class="task-thumb"></div>'}
-      <div class="task-info">
-        <div class="task-title">${esc(t.title || t.filename || t.url)}</div>
-        <div class="task-sub">
-          <span class="task-status ${t.status}">${statusText(t.status)}</span>
-          ${t.progress > 0 ? `<span>${t.progress.toFixed(1)}%</span>` : ''}
-          ${t.speed ? `<span>${t.speed}</span>` : ''}
-          ${t.eta ? `<span>ETA ${t.eta}</span>` : ''}
-          ${t.error_msg ? `<span style="color:var(--red)">${esc(t.error_msg)}</span>` : ''}
-        </div>
-        <div class="progress-bar"><div class="progress-fill" style="width:${t.progress}%"></div></div>
-        ${t.status === 'completed' && t.output_path ? `
-          <div class="task-file-path">
-            <span class="path-text" title="${esc(t.output_path)}">${esc(t.output_path)}</span>
-            <button class="icon-btn-sm" onclick="copyPath(this, '${esc(t.output_path).replace(/'/g, "\\'")}')" title="复制路径">📋</button>
-            <button class="icon-btn-sm" onclick="openFolder('${t.id}')" title="打开文件夹">📂</button>
-          </div>` : ''}
-      </div>
-      <div class="task-actions">
-        ${t.status === 'failed' ? `<button class="btn btn-ghost btn-sm" onclick="redownload('${esc(t.url)}')">🔄 重试</button>` : ''}
-        ${t.status === 'downloading' || t.status === 'pending'
-          ? `<button class="btn btn-danger btn-sm" onclick="cancelTask('${t.id}')">取消</button>`
-          : `<button class="btn btn-ghost btn-sm" onclick="removeTask('${t.id}')">移除</button>`}
-      </div>
-    </div>
-  `).join('');
-
-  list.innerHTML = html;
-
-  // Active tasks in download tab (top 3)
-  const downloading = arr.filter(t => t.status === 'downloading' || t.status === 'pending').slice(0, 3);
-  if (downloading.length > 0) {
-    active.innerHTML = '<h3 style="font-size:14px;margin-bottom:10px;color:var(--fg2)">活跃任务</h3>' +
-      downloading.map(t => `
-        <div class="task-card" style="margin-bottom:8px">
-          <div class="task-info">
-            <div class="task-title">${esc(t.title || t.url)}</div>
-            <div class="task-sub">
-              <span class="task-status ${t.status}">${statusText(t.status)}</span>
-              ${t.progress > 0 ? `<span>${t.progress.toFixed(1)}%</span>` : ''}
-              ${t.speed ? `<span>${t.speed}</span>` : ''}
-            </div>
-            <div class="progress-bar"><div class="progress-fill" style="width:${t.progress}%"></div></div>
-          </div>
-        </div>
-      `).join('');
-  } else {
-    active.innerHTML = '';
-  }
-}
-
-async function loadHistory() {
-  const search = document.getElementById('history-search').value.trim();
-  const data = await api(`/api/history?limit=100&search=${encodeURIComponent(search)}`);
-  const el = document.getElementById('history-content');
-
-  if (!data.length) {
-    el.innerHTML = '<div class="empty"><div class="empty-icon">&#128337;</div><p>暂无下载记录</p></div>';
-    return;
-  }
-
-  el.innerHTML = `
-    <table class="history-table">
-      <thead><tr><th>标题</th><th>格式</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
-      <tbody>
-        ${data.map(h => `
-          <tr>
-            <td title="${esc(h.url)}">${esc(h.title || h.url)}</td>
-            <td>${esc(h.format_note || h.ext || '-')}</td>
-            <td><span class="task-status ${h.status || 'completed'}">${statusText(h.status || 'completed')}</span></td>
-            <td style="color:var(--fg3);font-size:12px">${formatTime(h.created_at)}</td>
-            <td>
-              <button class="btn btn-ghost btn-sm" onclick="redownload('${esc(h.url)}')">重下</button>
-              <button class="btn btn-ghost btn-sm" onclick="deleteHistory(${h.id})">删除</button>
-            </td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
-}
-
-async function deleteHistory(id) {
-  await api(`/api/history/${id}`, { method: 'DELETE' });
-  loadHistory();
-}
-
-function redownload(url) {
-  document.getElementById('url-input').value = url;
-  switchTab('download');
-  showMsg('download-msg', '链接已填入，点击下载', 'info');
-  autoHideMsg('download-msg', 'info');
-}
-
-/* ─── Settings ───────────────────────────────────────── */
-async function openSettings() {
-  const data = await api('/api/settings');
-  document.getElementById('set-download-dir').value = data.download_dir || '';
-  document.getElementById('set-max-concurrent').value = data.max_concurrent || 2;
-  document.getElementById('set-speed-limit').value = data.speed_limit || '';
-  document.getElementById('set-proxy').value = data.proxy || '';
-  document.getElementById('set-cookie-browser').value = data.cookie_browser || '';
-  document.getElementById('set-cookie').value = data.cookie_file || '';
-  document.getElementById('set-ffmpeg').value = data.ffmpeg_path || '';
-  document.getElementById('set-output-template').value = data.output_template || '%(title)s.%(ext)s';
-  document.getElementById('settings-modal').classList.add('show');
-}
-
-function closeSettings() {
-  document.getElementById('settings-modal').classList.remove('show');
-}
-
-async function saveSettings() {
-  await api('/api/settings', {
-    method: 'POST',
-    body: {
-      download_dir: document.getElementById('set-download-dir').value,
-      max_concurrent: document.getElementById('set-max-concurrent').value,
-      speed_limit: document.getElementById('set-speed-limit').value,
-      proxy: document.getElementById('set-proxy').value,
-      cookie_browser: document.getElementById('set-cookie-browser').value,
-      cookie_file: document.getElementById('set-cookie').value,
-      ffmpeg_path: document.getElementById('set-ffmpeg').value,
-      output_template: document.getElementById('set-output-template').value,
-    }
-  });
-  showMsg('settings-msg', '设置已保存', 'success');
-  autoHideMsg('settings-msg', 'success');
-}
-
-/* ─── Cookie Test ──────────────────────────────────── */
-async function testCookie() {
-  const btn = document.getElementById('btn-test-cookie');
-  btn.disabled = true;
-  btn.textContent = '测试中...';
-  showMsg('cookie-test-msg', '正在测试 Cookie（可能需要 10-30 秒）...', 'info');
-
-  try {
-    const res = await api('/api/test-cookie', { method: 'POST', body: {} });
-    if (res.ok) {
-      showMsg('cookie-test-msg', res.message, 'success');
-    } else {
-      let msg = res.error || '未知错误';
-      if (res.debug) {
-        msg += '\n\n── yt-dlp 原始输出 ──\n' + res.debug;
-      }
-      showMsg('cookie-test-msg', msg, 'error');
-    }
-  } catch (e) {
-    showMsg('cookie-test-msg', '测试请求失败: ' + e.message, 'error');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '测试 Cookie 是否生效';
-  }
-}
-
-/* ─── System Info ────────────────────────────────────── */
-async function showSystemInfo() {
-  const info = await api('/api/system');
-  alert(
-    `Python: ${info.python}\n` +
-    `yt-dlp 目录: ${info.yt_dlp_dir}\n` +
-    `ffmpeg: ${info.ffmpeg}\n` +
-    `平台: ${info.platform}\n` +
-    (info.downloads_size_human ? `已下载: ${info.downloads_size_human}` : '')
-  );
-}
-
-/* ─── Log Viewer ─────────────────────────────────────── */
-async function openLogViewer() {
-  document.getElementById('log-modal').classList.add('show');
-  await refreshLogs();
-}
-
-function closeLogViewer() {
-  document.getElementById('log-modal').classList.remove('show');
-}
-
-async function refreshLogs() {
-  const el = document.getElementById('log-content');
-  const info = document.getElementById('log-info');
-  el.textContent = '加载中...';
-  try {
-    const data = await api('/api/logs?lines=300');
-    if (data.error) {
-      el.textContent = '错误: ' + data.error;
-      return;
-    }
-    info.textContent = `日志文件: ${data.file}  |  总行数: ${data.total_lines}  |  显示最近 ${data.lines.length} 行`;
-    // 高亮 ERROR 行
-    el.innerHTML = data.lines.map(line => {
-      const escaped = esc(line);
-      if (line.includes('[ERROR]') || line.includes(' ERROR: '))
-        return `<span style="color:var(--red)">${escaped}</span>`;
-      if (line.includes('[WARNING]'))
-        return `<span style="color:var(--orange)">${escaped}</span>`;
-      if (line.includes('[解析] 成功') || line.includes('[下载] 完成'))
-        return `<span style="color:var(--green)">${escaped}</span>`;
-      return escaped;
-    }).join('\n');
-    // 滚动到底部
-    el.scrollTop = el.scrollHeight;
-  } catch (e) {
-    el.textContent = '加载失败: ' + e.message;
-  }
-}
-
-/* ─── Entry Checkbox Helpers ────────────────────────── */
-function toggleAllEntries(checked) {
-  document.querySelectorAll('.entry-check').forEach(cb => {
-    if (!cb.closest('.entry-item')?.style.display || cb.closest('.entry-item').style.display !== 'none') {
-      cb.checked = checked;
-    }
-  });
-  updateSelectedCount();
-}
-
-function filterEntries() {
-  const q = document.getElementById('entry-filter').value.toLowerCase();
-  document.querySelectorAll('.entry-item').forEach(el => {
-    const title = el.dataset.title || '';
-    el.style.display = title.includes(q) ? '' : 'none';
-  });
-  updateSelectedCount();
-}
-
-function updateSelectedCount() {
-  const checks = document.querySelectorAll('.entry-check:checked');
-  const el = document.getElementById('selected-count');
-  if (el) el.textContent = `${checks.length} 个已选`;
-  const btn = document.querySelector('.entries-toolbar .btn-primary');
-  if (btn) btn.textContent = `下载选中 (${checks.length})`;
-}
-
-async function batchDownloadSelected() {
-  const checks = document.querySelectorAll('.entry-check:checked');
-  if (!checks.length) { showMsg('download-msg', '请至少选择一个视频', 'error'); return; }
-
-  const urls = Array.from(checks).map(cb => ({
-    url: cb.dataset.url,
-    title: cb.dataset.title,
-    thumbnail: cb.dataset.thumbnail,
-    duration: parseInt(cb.dataset.duration) || 0,
-  }));
-
-  const payload = {
-    urls,
-    format: document.getElementById('format-select').value,
-    embed_subtitles: document.getElementById('chk-subs').checked,
-    embed_thumbnail: document.getElementById('chk-thumb').checked,
-    keyword_filter: document.getElementById('keyword-filter').value.trim(),
-    download_dir: document.getElementById('custom-download-dir').value.trim(),
-  };
-
-  showMsg('download-msg', `正在创建 ${urls.length} 个下载任务...`, 'info');
-  try {
-    const res = await api('/api/download-batch', { method: 'POST', body: payload });
-    if (res.error) { showMsg('download-msg', res.error, 'error'); return; }
-    showMsg('download-msg', `已创建 ${res.count} 个下载任务`, 'success');
-    autoHideMsg('download-msg', 'success');
-    switchTab('queue');
-  } catch(e) {
-    showMsg('download-msg', '批量下载失败: ' + e.message, 'error');
-  }
-}
-
-/* ─── Copy Path ──────────────────────────────────── */
-function copyPath(btn, path) {
-  navigator.clipboard.writeText(path).then(() => {
-    btn.classList.add('copied');
-    btn.textContent = '✓';
-    setTimeout(() => { btn.classList.remove('copied'); btn.textContent = '📋'; }, 1500);
-  }).catch(() => {
-    // Fallback for older browsers
-    const ta = document.createElement('textarea');
-    ta.value = path; document.body.appendChild(ta); ta.select();
-    document.execCommand('copy'); document.body.removeChild(ta);
-    btn.classList.add('copied');
-    btn.textContent = '✓';
-    setTimeout(() => { btn.classList.remove('copied'); btn.textContent = '📋'; }, 1500);
-  });
-}
-
-/* ─── Open Folder ──────────────────────────────────── */
-async function openFolder(taskId) {
-  const res = await api(`/api/tasks/${taskId}/folder`);
-  if (res.error) showMsg('download-msg', res.error, 'error');
-}
-
-/* ─── Knowledge Graph ──────────────────────────────── */
-let graphNetwork = null;
-let currentGraphId = null;
-let allGraphs = [];
-let allNodesCache = [];
-let selectedNodeId = null;
-let editingGraphId = null; // null = create mode, string = edit mode
-let editingNodeId = null;  // null = create mode, string = edit mode
-
-/* ── Graph Selector ── */
-async function loadGraphs() {
-  try {
-    allGraphs = await api('/api/graphs');
-    const sel = document.getElementById('graph-select');
-    sel.innerHTML = '<option value="">选择图谱...</option>' +
-      allGraphs.map(g => `<option value="${esc(g.id)}">${esc(g.name)}${g.id === 'default' ? ' (默认)' : ''}</option>`).join('');
-    if (currentGraphId) {
-      sel.value = currentGraphId;
-    } else if (allGraphs.length > 0) {
-      // Select default graph
-      const def = allGraphs.find(g => g.id === 'default') || allGraphs[0];
-      sel.value = def.id;
-      currentGraphId = def.id;
-    }
-    updateGraphButtons();
-  } catch(e) { console.error('加载图谱列表失败', e); }
-}
-
-function onGraphChange() {
-  currentGraphId = document.getElementById('graph-select').value || null;
-  updateGraphButtons();
-  loadGraphStats();
-  loadGraphData();
-}
-
-function updateGraphButtons() {
-  const has = !!currentGraphId;
-  document.getElementById('btn-edit-graph').disabled = !has;
-  document.getElementById('btn-delete-graph').disabled = !has || currentGraphId === 'default';
-  document.getElementById('btn-graph-relations').disabled = !has;
-}
-
-async function loadGraphStats() {
-  if (!currentGraphId) {
-    document.getElementById('graph-stats').innerHTML = '';
-    return;
-  }
-  try {
-    const g = await api(`/api/graphs/${currentGraphId}`);
-    if (g.error) return;
-    document.getElementById('graph-stats').innerHTML =
-      `<span>节点: <span class="count">${g.node_count || 0}</span></span>` +
-      `<span>关系: <span class="count">${g.edge_count || 0}</span></span>` +
-      `<span style="color:var(--fg3)">${esc(g.description || '')}</span>`;
-  } catch(e) {}
-}
-
-/* ── Graph CRUD ── */
-function showCreateGraphModal() {
-  editingGraphId = null;
-  document.getElementById('graph-modal-title').textContent = '新建图谱';
-  document.getElementById('graph-modal-save').textContent = '创建';
-  document.getElementById('graph-modal-name').value = '';
-  document.getElementById('graph-modal-desc').value = '';
-  hideMsg('graph-modal-msg');
-  openModal('graph-modal');
-}
-
-function showEditGraphModal() {
-  if (!currentGraphId) return;
-  const g = allGraphs.find(x => x.id === currentGraphId);
-  editingGraphId = currentGraphId;
-  document.getElementById('graph-modal-title').textContent = '编辑图谱';
-  document.getElementById('graph-modal-save').textContent = '保存';
-  document.getElementById('graph-modal-name').value = g?.name || '';
-  document.getElementById('graph-modal-desc').value = g?.description || '';
-  hideMsg('graph-modal-msg');
-  openModal('graph-modal');
-}
-
-async function saveGraph() {
-  const name = document.getElementById('graph-modal-name').value.trim();
-  const desc = document.getElementById('graph-modal-desc').value.trim();
-  if (!name) { showMsg('graph-modal-msg', '名称不能为空', 'error'); return; }
-
-  try {
-    if (editingGraphId) {
-      const res = await api(`/api/graphs/${editingGraphId}`, { method: 'PUT', body: { name, description: desc } });
-      if (res.error) { showMsg('graph-modal-msg', res.error, 'error'); return; }
-      showMsg('graph-modal-msg', '已更新', 'success');
-    } else {
-      const res = await api('/api/graphs', { method: 'POST', body: { name, description: desc } });
-      if (res.error) { showMsg('graph-modal-msg', res.error, 'error'); return; }
-      currentGraphId = res.id;
-      showMsg('graph-modal-msg', '已创建', 'success');
-    }
-    await loadGraphs();
-    if (currentGraphId) {
-      document.getElementById('graph-select').value = currentGraphId;
-      loadGraphStats();
-      loadGraphData();
-    }
-    setTimeout(() => closeModal('graph-modal'), 800);
-  } catch(e) { showMsg('graph-modal-msg', '操作失败: ' + e.message, 'error'); }
-}
-
-async function deleteCurrentGraph() {
-  if (!currentGraphId || currentGraphId === 'default') return;
-  const g = allGraphs.find(x => x.id === currentGraphId);
-  if (!confirm(`确定删除图谱「${g?.name || currentGraphId}」？\n这将同时删除该图谱的所有节点和关系。`)) return;
-  try {
-    const res = await api(`/api/graphs/${currentGraphId}`, { method: 'DELETE' });
-    if (res.error) { showMsg('graph-msg', res.error, 'error'); return; }
-    currentGraphId = 'default';
-    await loadGraphs();
-    document.getElementById('graph-select').value = currentGraphId;
-    loadGraphStats();
-    loadGraphData();
-    showMsg('graph-msg', '图谱已删除', 'success');
-  } catch(e) { showMsg('graph-msg', '删除失败: ' + e.message, 'error'); }
-}
-
-/* ── Graph Relations ── */
-async function showGraphRelationsModal() {
-  if (!currentGraphId) return;
-  try {
-    const rels = await api(`/api/graphs/${currentGraphId}/relations`);
-    const list = document.getElementById('graph-rel-list');
-    if (!rels.length) {
-      list.innerHTML = '<div style="color:var(--fg3);font-size:13px">暂无关系</div>';
-    } else {
-      list.innerHTML = rels.map(r => {
-        const isSource = r.source_graph_id === currentGraphId;
-        const otherId = isSource ? r.target_graph_id : r.source_graph_id;
-        const otherName = allGraphs.find(g => g.id === otherId)?.name || otherId;
-        const dir = isSource ? '→' : '←';
-        return `<div class="edge-item">
-          <span class="edge-rel">${dir} ${esc(r.relationship)}</span>
-          <span class="edge-target">${esc(otherName)}</span>
-          <button class="btn btn-danger btn-sm" onclick="deleteGraphRelation('${esc(r.source_graph_id)}','${esc(r.target_graph_id)}','${esc(r.relationship)}')">删除</button>
-        </div>`;
-      }).join('');
-    }
-    // Populate target graph selector
-    const targetSel = document.getElementById('rel-target-graph');
-    targetSel.innerHTML = allGraphs.filter(g => g.id !== currentGraphId)
-      .map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
-    hideMsg('graph-rel-msg');
-    openModal('graph-rel-modal');
-  } catch(e) { console.error(e); }
-}
-
-async function addGraphRelation() {
-  const targetId = document.getElementById('rel-target-graph').value;
-  const relType = document.getElementById('rel-type').value;
-  if (!targetId) { showMsg('graph-rel-msg', '请选择目标图谱', 'error'); return; }
-  try {
-    const res = await api(`/api/graphs/${currentGraphId}/relations`, { method: 'POST', body: { target_graph_id: targetId, relationship: relType } });
-    if (res.error) { showMsg('graph-rel-msg', res.error, 'error'); return; }
-    showMsg('graph-rel-msg', '关系已添加', 'success');
-    showGraphRelationsModal(); // Refresh
-  } catch(e) { showMsg('graph-rel-msg', '添加失败', 'error'); }
-}
-
-async function deleteGraphRelation(src, tgt, rel) {
-  if (!confirm('确定删除此关系？')) return;
-  try {
-    await api(`/api/graphs/${src}/relations/${tgt}/${rel}`, { method: 'DELETE' });
-    showGraphRelationsModal(); // Refresh
-  } catch(e) { console.error(e); }
-}
-
-/* ── Node CRUD ── */
-function showAddNodeModal() {
-  if (!currentGraphId) { showMsg('graph-msg', '请先选择一个图谱', 'error'); return; }
-  editingNodeId = null;
-  document.getElementById('node-modal-title').textContent = '添加节点';
-  document.getElementById('node-modal-save').textContent = '添加';
-  document.getElementById('node-modal-label').value = '';
-  document.getElementById('node-modal-type').value = 'topic';
-  document.getElementById('node-modal-path').value = '';
-  document.getElementById('node-modal-file').value = '';
-  // Reset props editor
-  document.getElementById('node-modal-props').innerHTML = '<div class="kv-row"><input type="text" placeholder="键" class="kv-key"><input type="text" placeholder="值" class="kv-val"><button onclick="this.parentElement.remove()" title="删除">&times;</button></div>';
-  hideMsg('node-modal-msg');
-  openModal('node-modal');
-}
-
-function showEditNodeModal() {
-  if (!selectedNodeId) return;
-  const node = allNodesCache.find(n => n.id === selectedNodeId);
-  if (!node) return;
-  editingNodeId = selectedNodeId;
-  document.getElementById('node-modal-title').textContent = '编辑节点';
-  document.getElementById('node-modal-save').textContent = '保存';
-  document.getElementById('node-modal-label').value = node.label || '';
-  document.getElementById('node-modal-type').value = node.type || 'topic';
-  const props = node.properties || {};
-  document.getElementById('node-modal-path').value = props.path || '';
-  document.getElementById('node-modal-file').value = props.file_path || '';
-  // Populate props editor
-  const propsEl = document.getElementById('node-modal-props');
-  propsEl.innerHTML = '';
-  const skipKeys = new Set(['path', 'file_path']);
-  for (const [k, v] of Object.entries(props)) {
-    if (skipKeys.has(k)) continue;
-    const row = document.createElement('div');
-    row.className = 'kv-row';
-    row.innerHTML = `<input type="text" placeholder="键" class="kv-key" value="${esc(k)}"><input type="text" placeholder="值" class="kv-val" value="${esc(String(v))}"><button onclick="this.parentElement.remove()" title="删除">&times;</button>`;
-    propsEl.appendChild(row);
-  }
-  if (propsEl.children.length === 0) addKvRow();
-  hideMsg('node-modal-msg');
-  closeModal('node-detail-panel');
-  openModal('node-modal');
-}
-
-function addKvRow() {
-  const propsEl = document.getElementById('node-modal-props');
-  const row = document.createElement('div');
-  row.className = 'kv-row';
-  row.innerHTML = '<input type="text" placeholder="键" class="kv-key"><input type="text" placeholder="值" class="kv-val"><button onclick="this.parentElement.remove()" title="删除">&times;</button>';
-  propsEl.appendChild(row);
-}
-
-function collectProps() {
-  const props = {};
-  const path = document.getElementById('node-modal-path').value.trim();
-  const file = document.getElementById('node-modal-file').value.trim();
-  if (path) props.path = path;
-  if (file) props.file_path = file;
-  document.querySelectorAll('#node-modal-props .kv-row').forEach(row => {
-    const k = row.querySelector('.kv-key')?.value?.trim();
-    const v = row.querySelector('.kv-val')?.value?.trim();
-    if (k) props[k] = v;
-  });
-  return props;
-}
-
-async function saveNode() {
-  const label = document.getElementById('node-modal-label').value.trim();
-  const type = document.getElementById('node-modal-type').value;
-  const props = collectProps();
-  if (!label) { showMsg('node-modal-msg', '名称不能为空', 'error'); return; }
-
-  try {
-    if (editingNodeId) {
-      const res = await api(`/api/graph/nodes/${editingNodeId}`, { method: 'PUT', body: { label, type, properties: props } });
-      if (res.error) { showMsg('node-modal-msg', res.error, 'error'); return; }
-      showMsg('node-modal-msg', '节点已更新', 'success');
-    } else {
-      const res = await api('/api/graph/nodes', { method: 'POST', body: { label, type, properties: props, graph_id: currentGraphId } });
-      if (res.error) { showMsg('node-modal-msg', res.error, 'error'); return; }
-      showMsg('node-modal-msg', '节点已添加', 'success');
-    }
-    setTimeout(() => { closeModal('node-modal'); loadGraphData(); loadGraphStats(); }, 600);
-  } catch(e) { showMsg('node-modal-msg', '操作失败: ' + e.message, 'error'); }
-}
-
-async function deleteCurrentNode() {
-  if (!selectedNodeId) return;
-  const node = allNodesCache.find(n => n.id === selectedNodeId);
-  if (!confirm(`确定删除节点「${node?.label || selectedNodeId}」？\n关联的关系也会一并删除。`)) return;
-  try {
-    const res = await api(`/api/graph/nodes/${selectedNodeId}`, { method: 'DELETE' });
-    if (res.error) { showMsg('graph-msg', res.error, 'error'); return; }
-    closeNodeDetail();
-    loadGraphData();
-    loadGraphStats();
-    showMsg('graph-msg', '节点已删除', 'success');
-  } catch(e) { showMsg('graph-msg', '删除失败', 'error'); }
-}
-
-/* ── Edge CRUD ── */
-async function showAddEdgeModal() {
-  if (!currentGraphId) { showMsg('graph-msg', '请先选择一个图谱', 'error'); return; }
-  try {
-    const nodes = await api(`/api/graph/nodes?graph_id=${currentGraphId}&limit=500`);
-    if (!nodes.length) { showMsg('graph-msg', '当前图谱没有节点，请先添加节点', 'error'); return; }
-    const opts = nodes.map(n => `<option value="${esc(n.id)}">${esc(n.label)} (${esc(n.type)})</option>`).join('');
-    document.getElementById('edge-source').innerHTML = opts;
-    document.getElementById('edge-target').innerHTML = opts;
-    document.getElementById('edge-rel-type').value = 'related_to';
-    document.getElementById('edge-weight').value = '1';
-    hideMsg('edge-modal-msg');
-    openModal('edge-modal');
-  } catch(e) { showMsg('graph-msg', '加载节点失败', 'error'); }
-}
-
-async function saveEdge() {
-  const source = document.getElementById('edge-source').value;
-  const target = document.getElementById('edge-target').value;
-  const rel = document.getElementById('edge-rel-type').value.trim();
-  const weight = parseFloat(document.getElementById('edge-weight').value) || 1;
-  if (!source || !target || !rel) { showMsg('edge-modal-msg', '请填写完整', 'error'); return; }
-  if (source === target) { showMsg('edge-modal-msg', '源和目标不能相同', 'error'); return; }
-  try {
-    const res = await api('/api/graph/edges', { method: 'POST', body: { source, target, relationship: rel, weight, graph_id: currentGraphId } });
-    if (res.error) { showMsg('edge-modal-msg', res.error, 'error'); return; }
-    showMsg('edge-modal-msg', '关系已添加', 'success');
-    setTimeout(() => { closeModal('edge-modal'); loadGraphData(); loadGraphStats(); }, 600);
-  } catch(e) { showMsg('edge-modal-msg', '添加失败', 'error'); }
-}
-
-/* ── Node Detail Panel ── */
-async function showNodeDetail(nodeId) {
-  selectedNodeId = nodeId;
-  try {
-    const res = await api(`/api/graph/nodes/${nodeId}`);
-    if (res.error) return;
-    const node = res.node;
-    const edges = res.edges || [];
-    document.getElementById('node-detail-title').textContent = node.label;
-
-    const typeLabels = { video: '视频', creator: 'UP主', topic: '主题', tag: '标签', custom: '自定义' };
-    const props = node.properties || {};
-
-    let html = `
-      <div class="detail-row"><div class="detail-label">ID</div><div class="detail-value" style="font-family:monospace;font-size:11px">${esc(node.id)}</div></div>
-      <div class="detail-row"><div class="detail-label">类型</div><div class="detail-value">${esc(typeLabels[node.type] || node.type)}</div></div>
-      <div class="detail-row"><div class="detail-label">名称</div><div class="detail-value">${esc(node.label)}</div></div>`;
-
-    if (props.path) html += `<div class="detail-row"><div class="detail-label">路径</div><div class="detail-value" style="font-family:monospace">${esc(props.path)}</div></div>`;
-    if (props.file_path) html += `<div class="detail-row"><div class="detail-label">关联文件</div><div class="detail-value" style="font-family:monospace">${esc(props.file_path)}</div></div>`;
-
-    // Other properties
-    const otherProps = Object.entries(props).filter(([k]) => !['path', 'file_path'].includes(k));
-    if (otherProps.length > 0) {
-      html += '<div class="detail-row"><div class="detail-label">自定义属性</div>';
-      otherProps.forEach(([k, v]) => {
-        html += `<div class="detail-value" style="font-size:12px"><span style="color:var(--accent2)">${esc(k)}</span>: ${esc(String(v))}</div>`;
-      });
-      html += '</div>';
-    }
-
-    // Edges
-    if (edges.length > 0) {
-      html += '<div class="edge-list"><div class="detail-label" style="margin-bottom:6px">关联关系</div>';
-      edges.forEach(e => {
-        const isSource = e.source === nodeId;
-        const otherLabel = isSource
-          ? (allNodesCache.find(n => n.id === e.target)?.label || e.target)
-          : (allNodesCache.find(n => n.id === e.source)?.label || e.source);
-        const dir = isSource ? '→' : '←';
-        html += `<div class="edge-item">
-          <span class="edge-rel">${dir} ${esc(e.relationship)}</span>
-          <span class="edge-target">${esc(otherLabel)}</span>
-          <button class="btn btn-danger btn-sm" onclick="deleteEdge('${esc(e.source)}','${esc(e.target)}','${esc(e.relationship)}')" style="padding:2px 6px;font-size:10px">×</button>
-        </div>`;
-      });
-      html += '</div>';
-    }
-
-    document.getElementById('node-detail-body').innerHTML = html;
-    document.getElementById('node-detail-panel').classList.add('show');
-  } catch(e) { console.error('加载节点详情失败', e); }
-}
-
-function closeNodeDetail() {
-  selectedNodeId = null;
-  document.getElementById('node-detail-panel').classList.remove('show');
-}
-
-async function deleteEdge(source, target, relationship) {
-  if (!confirm(`删除关系: ${relationship}？`)) return;
-  try {
-    await api(`/api/graph/edges/${source}/${target}/${relationship}`, { method: 'DELETE' });
-    if (selectedNodeId) showNodeDetail(selectedNodeId); // Refresh
-    loadGraphData();
-    loadGraphStats();
-  } catch(e) { console.error(e); }
-}
-
-/* ── Graph Visualization ── */
-async function loadGraphData() {
-  if (!currentGraphId) {
-    document.getElementById('graph-container').innerHTML = '<div style="padding:40px;text-align:center;color:var(--fg3)">请先选择一个图谱</div>';
-    return;
-  }
-  const type = document.getElementById('graph-filter-type')?.value || '';
-  const search = document.getElementById('graph-search')?.value || '';
-  const params = new URLSearchParams();
-  params.set('graph_id', currentGraphId);
-  if (type) params.set('node_type', type);
-  if (search) params.set('search', search);
-
-  try {
-    const res = await api(`/api/graph/data?${params}`);
-    allNodesCache = res.nodes || [];
-    if (res.error || !res.nodes?.length) {
-      document.getElementById('graph-container').innerHTML = '<div style="padding:40px;text-align:center;color:var(--fg3)">当前图谱暂无数据。点击"+ 节点"添加第一个节点。</div>';
-      return;
-    }
-    renderGraph(res);
-  } catch(e) {
-    console.error('加载图谱失败', e);
-  }
-}
-
-function renderGraph(data) {
-  const colorMap = { video: '#74b9ff', creator: '#fdcb6e', topic: '#00b894', tag: '#a29bfe', custom: '#e17055' };
-  const shapeMap = { video: 'dot', creator: 'diamond', topic: 'triangle', tag: 'box', custom: 'star' };
-
-  const nodes = new vis.DataSet(data.nodes.map(n => ({
-    id: n.id,
-    label: n.label?.length > 20 ? n.label.slice(0, 18) + '...' : n.label,
-    title: `${n.type}: ${n.label}`,
-    color: colorMap[n.type] || '#999',
-    shape: shapeMap[n.type] || 'dot',
-    size: 15,
-    font: { color: '#e4e4ed', size: 12 },
-    _data: n,
-  })));
-
-  const edges = new vis.DataSet(data.edges.map((e, i) => ({
-    id: `e${i}`,
-    from: e.source,
-    to: e.target,
-    label: e.relationship === 'created_by' ? '作者' : e.relationship === 'belongs_to' ? '属于' : e.relationship === 'tagged_with' ? '标签' : e.relationship === 'related_to' ? '' : e.relationship,
-    arrows: 'to',
-    color: { color: '#3d3d5d', highlight: '#6c5ce7' },
-    font: { color: '#6a6a7d', size: 10, strokeWidth: 0 },
-    smooth: { type: 'continuous' },
-  })));
-
-  const container = document.getElementById('graph-container');
-  const options = {
-    physics: {
-      solver: 'forceAtlas2Based',
-      forceAtlas2Based: { gravitationalConstant: -50, springLength: 100, springConstant: 0.04 },
-      stabilization: { iterations: 100 },
-    },
-    interaction: { hover: true, tooltipDelay: 200 },
-    nodes: { borderWidth: 1, borderWidthSelected: 2 },
-    edges: { width: 1, selectionWidth: 2 },
-  };
-
-  if (graphNetwork) graphNetwork.destroy();
-  graphNetwork = new vis.Network(container, { nodes, edges }, options);
-
-  // Single click → show node detail
-  graphNetwork.on('click', async (params) => {
-    if (params.nodes.length === 1) {
-      showNodeDetail(params.nodes[0]);
-    } else {
-      closeNodeDetail();
-    }
-  });
-
-  // Double click → expand subgraph
-  graphNetwork.on('doubleClick', async (params) => {
-    if (params.nodes.length === 1) {
-      const nodeId = params.nodes[0];
-      const res = await api(`/api/graph/data?center=${nodeId}&depth=2&graph_id=${currentGraphId}`);
-      if (res.nodes?.length) {
-        allNodesCache = res.nodes;
-        renderGraph(res);
-      }
-    }
-  });
-}
-
-/* ── Modal Helpers ── */
-function openModal(id) { document.getElementById(id).classList.add('show'); }
-function closeModal(id) { document.getElementById(id).classList.remove('show'); }
-
-/* ─── Tab Switching ──────────────────────────────────── */
-function switchTab(name) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach(t => {
-    if (t.textContent.includes(name === 'download' ? '下载' : name === 'queue' ? '队列' : name === 'graph' ? '图谱' : '历史'))
-      t.classList.add('active');
-  });
-  ['download', 'queue', 'history', 'graph'].forEach(n => {
-    document.getElementById('tab-' + n).style.display = n === name ? '' : 'none';
-  });
-  if (name === 'history') loadHistory();
-  if (name === 'queue') renderTasks();
-  if (name === 'graph') { if (!allGraphs.length) loadGraphs(); loadGraphStats(); loadGraphData(); }
-}
-
-function updateQueueCount() {
-  const n = Object.values(tasks).filter(t => t.status === 'downloading' || t.status === 'pending').length;
-  document.getElementById('queue-count').textContent = n > 0 ? `(${n})` : '';
-}
-
-/* ─── Utilities ──────────────────────────────────────── */
-function statusText(s) {
-  return { pending:'等待中', downloading:'下载中', completed:'已完成', failed:'失败', cancelled:'已取消' }[s] || s;
-}
-
-function formatDuration(sec) {
-  if (!sec) return '';
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  return h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
-               : `${m}:${String(s).padStart(2,'0')}`;
-}
-
-function formatTime(ts) {
-  if (!ts) return '-';
-  const d = new Date(ts * 1000);
-  return d.toLocaleString('zh-CN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
-}
-
-function truncate(s, n) { return s && s.length > n ? s.slice(0, n) + '...' : s; }
-function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
-
-/* ─── Inline Messages ──────────────────────────────── */
-function showMsg(id, text, type = 'info') {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.className = `inline-msg show inline-msg-${type}`;
-  el.textContent = text;
-}
-
-function hideMsg(id) {
-  const el = document.getElementById(id);
-  if (el) el.className = 'inline-msg';
-}
-
-function autoHideMsg(id, type = 'info') {
-  if (type === 'success') setTimeout(() => hideMsg(id), 5000);
-}
-
-function debounceLoadHistory() {
-  clearTimeout(historyTimer);
-  historyTimer = setTimeout(loadHistory, 400);
-}
-
-/* ─── Keyboard Shortcuts ─────────────────────────────── */
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && document.activeElement.id === 'url-input') {
-    if (parseData) quickDownload();
-    else parseUrl();
-  }
-  if (e.key === 'Escape') { closeSettings(); closeLogViewer(); closeNodeDetail();
-    ['graph-modal','graph-rel-modal','node-modal','edge-modal'].forEach(id => closeModal(id)); }
-});
-
-/* ─── Init ───────────────────────────────────────────── */
-connectWs();
-</script>
+<!-- ═══ Scripts (order matters: app.js first for utils) ═══ -->
+<script src="/static/js/app.js"></script>
+<script src="/static/js/download.js"></script>
+<script src="/static/js/graph.js"></script>
+<script src="/static/js/settings.js"></script>
 </body>
 </html>
