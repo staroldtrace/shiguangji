@@ -1,0 +1,15 @@
+# 拾光集 (Shiguangji) — 他山石下载器
+# Phase 1 MVP 依赖
+
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+aiosqlite>=0.20.0
+websockets>=12.0
+python-multipart>=0.0.9
+
+# Phase 1 新增
+yt-dlp>=2024.0.0          # 视频下载引擎（pip 安装，不再依赖源码目录）
+static-ffmpeg>=2.7        # ffmpeg 自动下载
+imageio-ffmpeg>=0.5.1     # ffmpeg 备选方案
+cryptography>=41.0.0      # 许可证 RSA 签名验证
+pyinstaller>=6.0.0        # exe 打包
