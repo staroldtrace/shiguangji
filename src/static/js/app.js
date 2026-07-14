@@ -78,6 +78,9 @@ function onPageLoad(page) {
     loadSettingsPage();
     loadLicenseStatus();
   }
+  if (page === 'reader') loadBookshelf();
+  if (page === 'creation') { loadWhispers(); loadCategories(); }
+  if (page === 'publish') { loadPublishAccounts(); loadPlatforms(); }
 }
 
 function getCurrentPage() {
@@ -171,7 +174,8 @@ document.addEventListener('keydown', (e) => {
     closeModal('settings-modal');
     closeModal('log-modal');
     closeNodeDetail();
-    ['graph-modal', 'graph-rel-modal', 'node-modal', 'edge-modal'].forEach(id => closeModal(id));
+    ['graph-modal', 'graph-rel-modal', 'node-modal', 'edge-modal',
+     'whisper-modal', 'draft-modal', 'post-modal'].forEach(id => closeModal(id));
   }
 });
 

@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>拾光集 · 他山石下载器</title>
+<title>拾光集</title>
 <link rel="stylesheet" href="/static/css/style.css">
 <script src="/static/vis-network.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/epub.js/0.3.93/epub.min.js"></script>
 </head>
 <body>
 <div class="app">
@@ -13,7 +14,7 @@
   <div class="sidebar">
     <div class="sidebar-brand">
       <h1><span class="accent">拾光集</span></h1>
-      <div class="version">v1.0.0 · 他山石</div>
+      <div class="version">v1.1.0</div>
     </div>
 
     <div class="sidebar-section">下载中心</div>
@@ -34,19 +35,16 @@
     </button>
 
     <div class="sidebar-section">智能阅读</div>
-    <button class="nav-item coming-soon">
+    <button class="nav-item" data-page="reader">
       <span class="nav-icon">&#128214;</span><span class="nav-text">阅读器</span>
-      <span class="nav-badge">Phase 2</span>
     </button>
 
     <div class="sidebar-section">AI 创作</div>
-    <button class="nav-item coming-soon">
+    <button class="nav-item" data-page="creation">
       <span class="nav-icon">&#9998;</span><span class="nav-text">创作工坊</span>
-      <span class="nav-badge">Phase 3</span>
     </button>
-    <button class="nav-item coming-soon">
+    <button class="nav-item" data-page="publish">
       <span class="nav-icon">&#128640;</span><span class="nav-text">发布管理</span>
-      <span class="nav-badge">Phase 3</span>
     </button>
 
     <div class="sidebar-footer">
@@ -224,6 +222,138 @@
       </div>
       <div id="graph-container" style="width:100%;height:calc(100vh - 310px);border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2)"></div>
       <div class="inline-msg" id="graph-msg"></div>
+    </div>
+
+    <!-- ── Page: Reader ── -->
+    <div class="page" id="page-reader">
+      <!-- Bookshelf View -->
+      <div id="bookshelf-view">
+        <div class="page-header">
+          <h2>&#128214; 智能阅读</h2>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="text" class="search-box" id="book-search" placeholder="搜索书籍..." style="width:180px" onkeyup="if(event.key==='Enter'){loadBookshelf()}">
+            <button class="btn btn-primary btn-sm" onclick="document.getElementById('book-file-input').click()">+ 导入 EPUB</button>
+            <input type="file" id="book-file-input" accept=".epub" style="display:none" onchange="importBook()">
+          </div>
+        </div>
+        <div id="reading-stats-bar" style="display:flex;gap:16px;font-size:12px;color:var(--fg3);margin-bottom:12px"></div>
+        <div class="bookshelf-grid" id="bookshelf-grid">
+          <div class="empty">
+            <div class="empty-icon">&#128214;</div>
+            <p>书架空空如也，导入你的第一本 EPUB 吧</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reader View (hidden by default) -->
+      <div id="reader-view" style="display:none;height:calc(100vh - 48px);display:none;flex-direction:column">
+        <div style="display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:8px">
+          <button class="btn btn-ghost btn-sm" onclick="closeReader()">&larr; 返回</button>
+          <h3 id="reader-book-title" style="flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></h3>
+          <select id="chapter-select" onchange="onChapterChange()" style="max-width:200px;font-size:12px"></select>
+          <button class="icon-btn" onclick="prevPage()" style="width:30px;height:30px">&larr;</button>
+          <button class="icon-btn" onclick="nextPage()" style="width:30px;height:30px">&rarr;</button>
+          <span id="reader-progress-text" style="font-size:11px;color:var(--fg3)"></span>
+        </div>
+        <div style="display:flex;flex:1;gap:8px;overflow:hidden">
+          <div id="epub-viewer" style="flex:1;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius);background:#fff"></div>
+          <div class="reader-side-panel" id="reader-side-panel">
+            <div class="tab-bar">
+              <button class="tab-btn active" onclick="switchReaderTab('annotations')">批注</button>
+              <button class="tab-btn" onclick="switchReaderTab('chat')">AI 对话</button>
+            </div>
+            <div class="tab-content active" id="tab-annotations">
+              <div style="display:flex;gap:4px;margin-bottom:8px">
+                <button class="btn btn-ghost btn-sm" onclick="addAnnotation('highlight')" title="高亮">&#128399;</button>
+                <button class="btn btn-ghost btn-sm" onclick="addAnnotation('bookmark')" title="书签">&#128278;</button>
+                <button class="btn btn-ghost btn-sm" onclick="addAnnotation('note')" title="笔记">&#128221;</button>
+              </div>
+              <div id="annotation-list" style="flex:1;overflow-y:auto"></div>
+            </div>
+            <div class="tab-content" id="tab-chat">
+              <div id="chat-messages" style="flex:1;overflow-y:auto;margin-bottom:8px"></div>
+              <div style="display:flex;gap:4px">
+                <input type="text" id="chat-input" class="url-input" placeholder="问我关于这本书的任何问题..." style="font-size:12px;padding:8px" onkeyup="if(event.key==='Enter')sendChatMessage()">
+                <button class="btn btn-primary btn-sm" onclick="sendChatMessage()">发送</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="inline-msg" id="reader-msg"></div>
+    </div>
+
+    <!-- ── Page: Creation ── -->
+    <div class="page" id="page-creation">
+      <div class="page-header">
+        <h2>&#9998; AI 创作工坊</h2>
+      </div>
+      <div class="tab-bar" style="margin-bottom:16px">
+        <button class="tab-btn active" onclick="switchCreationTab('whispers')">灵感库</button>
+        <button class="tab-btn" onclick="switchCreationTab('drafts')">创作工坊</button>
+        <button class="tab-btn" onclick="switchCreationTab('templates')">风格模板</button>
+      </div>
+
+      <!-- Whispers Tab -->
+      <div class="tab-content active" id="creation-whispers">
+        <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" onclick="showWhisperEditor()">+ 新灵感</button>
+          <div id="category-filter" style="display:flex;gap:4px;flex-wrap:wrap"></div>
+          <input type="text" class="search-box" id="whisper-search" placeholder="搜索灵感..." style="width:180px;margin-left:auto" onkeyup="if(event.key==='Enter')searchWhispers()">
+        </div>
+        <div id="whisper-list" class="card-grid"></div>
+        <div class="inline-msg" id="whisper-msg"></div>
+      </div>
+
+      <!-- Drafts Tab -->
+      <div class="tab-content" id="creation-drafts">
+        <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+          <button class="btn btn-primary btn-sm" onclick="showDraftEditor()">+ 新草稿</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadAiUsage()">AI 用量</button>
+          <div id="ai-usage-summary" style="margin-left:auto;font-size:12px;color:var(--fg3)"></div>
+        </div>
+        <div id="draft-list" class="card-grid"></div>
+        <div class="inline-msg" id="draft-msg"></div>
+      </div>
+
+      <!-- Templates Tab -->
+      <div class="tab-content" id="creation-templates">
+        <div id="template-list" class="card-grid"></div>
+      </div>
+    </div>
+
+    <!-- ── Page: Publish ── -->
+    <div class="page" id="page-publish">
+      <div class="page-header">
+        <h2>&#128640; 发布管理</h2>
+      </div>
+      <div class="tab-bar" style="margin-bottom:16px">
+        <button class="tab-btn active" onclick="switchPublishTab('accounts')">账号管理</button>
+        <button class="tab-btn" onclick="switchPublishTab('content')">发布内容</button>
+        <button class="tab-btn" onclick="switchPublishTab('history')">发布历史</button>
+      </div>
+
+      <!-- Accounts Tab -->
+      <div class="tab-content active" id="publish-accounts">
+        <div id="platform-accounts"></div>
+        <div class="inline-msg" id="account-msg"></div>
+      </div>
+
+      <!-- Content Tab -->
+      <div class="tab-content" id="publish-content">
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button class="btn btn-primary btn-sm" onclick="showPostEditor()">+ 新内容</button>
+        </div>
+        <div id="post-list" class="card-grid"></div>
+        <h3 style="font-size:14px;margin:20px 0 10px;border-bottom:1px solid var(--border);padding-bottom:8px">发布任务</h3>
+        <div id="publish-task-list"></div>
+        <div class="inline-msg" id="publish-msg"></div>
+      </div>
+
+      <!-- History Tab -->
+      <div class="tab-content" id="publish-history">
+        <div id="publish-history-list"></div>
+      </div>
     </div>
 
     <!-- ── Page: Settings ── -->
@@ -465,10 +595,130 @@
   </div>
 </div>
 
+<!-- ═══ Whisper Editor Modal ═══ -->
+<div class="modal-overlay" id="whisper-modal">
+  <div class="modal" style="width:520px">
+    <h2 id="whisper-modal-title">记录灵感 <button class="icon-btn" onclick="closeModal('whisper-modal')" style="width:28px;height:28px">&times;</button></h2>
+    <div class="form-row">
+      <label>灵感内容</label>
+      <textarea id="whisper-content" rows="4" placeholder="记录你的灵感、想法、片段..."></textarea>
+    </div>
+    <div style="display:flex;gap:8px">
+      <div class="form-row" style="flex:1">
+        <label>分类</label>
+        <input type="text" id="whisper-category" placeholder="例: 读书、旅行、工作">
+      </div>
+      <div class="form-row" style="flex:1">
+        <label>情绪</label>
+        <select id="whisper-mood">
+          <option value="">选择情绪</option>
+          <option value="平静">平静</option><option value="喜悦">喜悦</option><option value="忧伤">忧伤</option>
+          <option value="愤怒">愤怒</option><option value="思考">思考</option><option value="感动">感动</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>场景</label>
+      <input type="text" id="whisper-scene" placeholder="例: 深夜、咖啡馆、旅途">
+    </div>
+    <div class="form-row">
+      <label>标签（逗号分隔）</label>
+      <input type="text" id="whisper-tags" placeholder="例: 哲学, 生活, 成长">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('whisper-modal')">取消</button>
+      <button class="btn btn-primary" onclick="saveWhisper()">保存</button>
+    </div>
+    <div class="inline-msg" id="whisper-modal-msg"></div>
+  </div>
+</div>
+
+<!-- ═══ Draft Editor Modal ═══ -->
+<div class="modal-overlay" id="draft-modal">
+  <div class="modal" style="width:680px;max-height:90vh">
+    <h2 id="draft-modal-title">编辑草稿 <button class="icon-btn" onclick="closeModal('draft-modal')" style="width:28px;height:28px">&times;</button></h2>
+    <div class="form-row">
+      <label>关联灵感（可选）</label>
+      <div id="draft-whisper-select" style="max-height:100px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px"></div>
+    </div>
+    <div class="form-row">
+      <label>风格模板</label>
+      <div id="draft-style-select" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    </div>
+    <div class="form-row">
+      <label>标题</label>
+      <input type="text" id="draft-title" placeholder="文章标题">
+    </div>
+    <div class="form-row">
+      <label>生成 Prompt
+        <button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="generateText()">AI 生成文本</button>
+      </label>
+      <textarea id="draft-prompt" rows="3" placeholder="AI 将根据此 prompt 生成文本..."></textarea>
+    </div>
+    <div class="form-row">
+      <label>正文内容</label>
+      <textarea id="draft-copy" rows="8" placeholder="AI 生成的文本会出现在这里，你也可以直接编辑..."></textarea>
+    </div>
+    <div class="form-row">
+      <label>图片
+        <button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="generateImage()">AI 生成图片</button>
+      </label>
+      <input type="text" id="draft-image-prompt" placeholder="图片描述（用于 AI 生成）" style="margin-bottom:6px">
+      <div id="draft-image-preview" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+    </div>
+    <div class="form-row">
+      <label>标签（逗号分隔）</label>
+      <input type="text" id="draft-tags" placeholder="例: 读书, 分享">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('draft-modal')">取消</button>
+      <button class="btn btn-primary" onclick="saveDraft()">保存草稿</button>
+    </div>
+    <div class="inline-msg" id="draft-modal-msg"></div>
+  </div>
+</div>
+
+<!-- ═══ Post Editor Modal ═══ -->
+<div class="modal-overlay" id="post-modal">
+  <div class="modal" style="width:600px">
+    <h2 id="post-modal-title">编辑发布内容 <button class="icon-btn" onclick="closeModal('post-modal')" style="width:28px;height:28px">&times;</button></h2>
+    <div class="form-row">
+      <label>标题</label>
+      <input type="text" id="post-title" placeholder="发布标题">
+    </div>
+    <div class="form-row">
+      <label>内容</label>
+      <textarea id="post-content" rows="5" placeholder="发布内容..."></textarea>
+    </div>
+    <div class="form-row">
+      <label>媒体文件</label>
+      <input type="file" id="post-media" multiple accept="image/*,video/*">
+      <div id="post-media-preview" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+    </div>
+    <div class="form-row">
+      <label>标签（逗号分隔）</label>
+      <input type="text" id="post-tags" placeholder="例: 原创, 分享">
+    </div>
+    <div class="form-row">
+      <label>发布平台</label>
+      <div id="post-platform-select" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('post-modal')">取消</button>
+      <button class="btn btn-ghost" onclick="schedulePublish()">定时发布</button>
+      <button class="btn btn-primary" onclick="publishNow()">立即发布</button>
+    </div>
+    <div class="inline-msg" id="post-modal-msg"></div>
+  </div>
+</div>
+
 <!-- ═══ Scripts (order matters: app.js first for utils) ═══ -->
 <script src="/static/js/app.js"></script>
 <script src="/static/js/download.js"></script>
 <script src="/static/js/graph.js"></script>
 <script src="/static/js/settings.js"></script>
+<script src="/static/js/reader.js"></script>
+<script src="/static/js/creation.js"></script>
+<script src="/static/js/publish.js"></script>
 </body>
 </html>

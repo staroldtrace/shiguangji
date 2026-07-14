@@ -31,16 +31,18 @@ USER_DATA_DIR = _get_data_dir()
 DB_PATH = USER_DATA_DIR / "data" / "app.db"
 LOG_DIR = USER_DATA_DIR / "logs"
 DOWNLOAD_DIR = USER_DATA_DIR / "downloads"
+EPUB_DIR = USER_DATA_DIR / "epubs"
+PUBLISH_COOKIES_DIR = USER_DATA_DIR / "publish_cookies"
 CONFIG_FILE = USER_DATA_DIR / "config.json"
 
 # ── 静态资源路径 ──────────────────────────────────────────
 STATIC_DIR = BASE_DIR / "static"
 
 # ── 自动创建目录 ──────────────────────────────────────────
-for _dir in [DB_PATH.parent, LOG_DIR, DOWNLOAD_DIR]:
+for _dir in [DB_PATH.parent, LOG_DIR, DOWNLOAD_DIR, EPUB_DIR, PUBLISH_COOKIES_DIR]:
     _dir.mkdir(parents=True, exist_ok=True)
 
 # ── 应用元信息 ────────────────────────────────────────────
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 APP_NAME = "拾光集"
-APP_TITLE = "拾光集 · 他山石下载器"
+APP_TITLE = "拾光集"

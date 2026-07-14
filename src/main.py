@@ -16,10 +16,13 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 import database as db
-from config import APP_NAME, APP_VERSION, APP_TITLE, LOG_DIR, STATIC_DIR
+from config import APP_NAME, APP_VERSION, APP_TITLE, LOG_DIR, STATIC_DIR, EPUB_DIR, PUBLISH_COOKIES_DIR
 from downloader import DownloadManager
 from knowledge_graph import KnowledgeGraphBuilder
 from license_manager import LicenseManager
+from ai_gateway import AIGateway
+from epub_service import EpubService
+from publish_service import PublishService
 from updater import Updater
 from app.ws import WSManager
 
@@ -73,11 +76,23 @@ async def lifespan(app: FastAPI):
 
     upd = Updater()
 
+    # AI 网关 — 统一的 AI 调用入口
+    ai_gw = AIGateway(logger=logger)
+
+    # EPUB 服务 — 电子书解析与管理
+    epub_svc = EpubService(epub_dir=EPUB_DIR)
+
+    # 发布服务 — 多平台发布桥接
+    publish_svc = PublishService(cookies_dir=PUBLISH_COOKIES_DIR, logger=logger)
+
     # 共享状态挂载到 app.state，各 router 通过 request.app.state 访问
     app.state.manager = mgr
     app.state.logger = logger
     app.state.license_mgr = license_mgr
     app.state.updater = upd
+    app.state.ai_gateway = ai_gw
+    app.state.epub_service = epub_svc
+    app.state.publish_service = publish_svc
 
     await mgr.start_workers()
     logger.info(f"工作协程已启动 (并发数: {mgr.max_concurrent})")
