@@ -185,6 +185,25 @@ async def delete_history(download_id: int):
     return {"ok": True}
 
 
+@router.post("/open-folder")
+async def open_folder_by_path(payload: dict):
+    """通过路径打开文件夹（用于历史页面）"""
+    path = (payload.get("path") or "").strip()
+    if not path:
+        return {"error": "路径为空"}
+    if os.path.isfile(path):
+        folder = os.path.dirname(path)
+    elif os.path.isdir(path):
+        folder = path
+    else:
+        return {"error": "路径不存在", "path": path}
+    try:
+        os.startfile(folder)
+        return {"ok": True, "path": folder}
+    except Exception as e:
+        return {"error": f"无法打开文件夹: {e}"}
+
+
 # ─── Cookie 测试 ───────────────────────────────────────────
 
 @router.post("/test-cookie")

@@ -178,6 +178,8 @@
         <h2>&#128337; 下载历史</h2>
         <div style="display:flex;gap:8px;align-items:center">
           <input type="text" class="search-box" id="history-search" placeholder="搜索历史记录..." oninput="debounceLoadHistory()">
+          <button class="btn btn-ghost btn-sm" onclick="expandAllDirs()">全部展开</button>
+          <button class="btn btn-ghost btn-sm" onclick="collapseAllDirs()">全部折叠</button>
           <button class="btn btn-ghost btn-sm" onclick="loadHistory()">刷新</button>
         </div>
       </div>
@@ -379,7 +381,17 @@
         </div>
         <div class="form-row">
           <label>文件命名模板</label>
-          <input type="text" id="set-output-template" placeholder="%(title)s.%(ext)s">
+          <input type="text" id="set-output-template" placeholder="${日期}-${视频标题}" oninput="updateTemplatePreview()">
+          <div class="template-help">
+            <div class="template-vars">
+              <span class="template-var" onclick="insertTemplateVar('${视频标题}')" title="点击插入">${视频标题}</span>
+              <span class="template-var" onclick="insertTemplateVar('${日期}')" title="点击插入">${日期}</span>
+              <span class="template-var" onclick="insertTemplateVar('${平台}')" title="点击插入">${平台}</span>
+              <span class="template-var" onclick="insertTemplateVar('${UP主}')" title="点击插入">${UP主}</span>
+              <span class="template-var" onclick="insertTemplateVar('${时长}')" title="点击插入">${时长}</span>
+            </div>
+            <div class="template-preview" id="template-preview"></div>
+          </div>
         </div>
       </div>
 

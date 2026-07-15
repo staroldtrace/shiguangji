@@ -10,7 +10,8 @@ async function loadSettingsPage() {
   setVal('set-cookie-browser', data.cookie_browser);
   setVal('set-cookie', data.cookie_file);
   setVal('set-ffmpeg', data.ffmpeg_path);
-  setVal('set-output-template', data.output_template || '%(title)s.%(ext)s');
+  setVal('set-output-template', data.output_template || '${日期}-${视频标题}');
+  updateTemplatePreview();
 }
 
 async function saveSettings() {
@@ -120,4 +121,37 @@ async function activateLicense() {
   } catch (e) {
     showMsg('license-msg', '激活请求失败: ' + e.message, 'error');
   }
+}
+
+/* ─── Template Variable Helpers ───────────────────── */
+function insertTemplateVar(varName) {
+  const input = document.getElementById('set-output-template');
+  if (!input) return;
+  const start = input.selectionStart;
+  const end = input.selectionEnd;
+  const text = input.value;
+  input.value = text.substring(0, start) + varName + text.substring(end);
+  input.focus();
+  input.selectionStart = input.selectionEnd = start + varName.length;
+  updateTemplatePreview();
+}
+
+function updateTemplatePreview() {
+  const input = document.getElementById('set-output-template');
+  const preview = document.getElementById('template-preview');
+  if (!input || !preview) return;
+  const template = input.value || '${日期}-${视频标题}';
+  const examples = {
+    '${视频标题}': '如何学习Python',
+    '${日期}': '20260707',
+    '${平台}': 'Bilibili',
+    '${UP主}': '某UP主',
+    '${时长}': '10:30',
+  };
+  let result = template;
+  for (const [varName, example] of Object.entries(examples)) {
+    result = result.split(varName).join(example);
+  }
+  if (!result.includes('.')) result += '.m4a';
+  preview.textContent = '预览: ' + result;
 }

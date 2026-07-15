@@ -117,7 +117,7 @@ async def init_db():
             "speed_limit": "",
             "proxy": "",
             "ffmpeg_path": "",
-            "output_template": "%(title)s.%(ext)s",
+            "output_template": "${日期}-${视频标题}",
             "embed_subtitles": "false",
             "embed_thumbnail": "true",
             "cookie_file": "",
@@ -134,6 +134,17 @@ async def init_db():
             await db.execute(
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
                 (k, v),
+            )
+
+        # 迁移：旧版 yt-dlp 模板 → 新版用户友好模板
+        cursor = await db.execute(
+            "SELECT value FROM settings WHERE key = 'output_template'"
+        )
+        row = await cursor.fetchone()
+        if row and row[0] == "%(title)s.%(ext)s":
+            await db.execute(
+                "UPDATE settings SET value = ? WHERE key = 'output_template'",
+                ("${日期}-${视频标题}",)
             )
 
         # ── Reader 表 ──

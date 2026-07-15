@@ -190,38 +190,213 @@ function renderTasks() {
   }
 }
 
-/* ─── History ────────────────────────────────────────── */
+/* ─── History (Tree View) ──────────────────────────── */
+let _historyData = [];
+
 async function loadHistory() {
   const searchEl = document.getElementById('history-search');
   const search = searchEl ? searchEl.value.trim() : '';
-  const data = await api(`/api/history?limit=100&search=${encodeURIComponent(search)}`);
+  const data = await api(`/api/history?limit=500&search=${encodeURIComponent(search)}`);
+  _historyData = data || [];
   const el = document.getElementById('history-content');
   if (!el) return;
 
-  if (!data.length) {
+  if (!_historyData.length) {
     el.innerHTML = '<div class="empty"><div class="empty-icon">\uD83D\uDD57</div><p>暂无下载记录</p></div>';
     return;
   }
 
-  el.innerHTML = `
-    <table class="history-table">
-      <thead><tr><th>标题</th><th>格式</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
-      <tbody>
-        ${data.map(h => `
-          <tr>
-            <td title="${esc(h.url)}">${esc(h.title || h.url)}</td>
-            <td>${esc(h.format_note || h.ext || '-')}</td>
-            <td><span class="task-status ${h.status || 'completed'}">${statusText(h.status || 'completed')}</span></td>
-            <td style="color:var(--fg3);font-size:12px">${formatTime(h.created_at)}</td>
-            <td>
-              <button class="btn btn-ghost btn-sm" onclick="redownload('${esc(h.url)}')">重下</button>
-              <button class="btn btn-ghost btn-sm" onclick="deleteHistory(${h.id})">删除</button>
-            </td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  renderHistoryTree(el, _historyData);
+}
+
+/* -- Group records by parent directory -- */
+function groupByDirectory(records) {
+  const groups = new Map();
+  for (const r of records) {
+    let dir = '未知路径';
+    if (r.output_path) {
+      const normalized = r.output_path.replace(/\\/g, '/');
+      const lastSlash = normalized.lastIndexOf('/');
+      dir = lastSlash > 0 ? normalized.substring(0, lastSlash) : '根目录';
+    }
+    if (!groups.has(dir)) groups.set(dir, []);
+    groups.get(dir).push(r);
+  }
+  return groups;
+}
+
+/* -- Build hierarchical tree from flat directory paths -- */
+function buildDirectoryTree(dirPaths) {
+  const root = { name: '', fullPath: '', children: new Map(), records: [] };
+  const sorted = [...dirPaths].sort((a, b) =>
+    (a.match(/\//g) || []).length - (b.match(/\//g) || []).length
+  );
+  for (const path of sorted) {
+    const segments = path.split('/').filter(Boolean);
+    let current = root;
+    let accumulated = '';
+    for (const seg of segments) {
+      accumulated += (accumulated ? '/' : '') + seg;
+      if (!current.children.has(seg)) {
+        current.children.set(seg, {
+          name: seg, fullPath: accumulated,
+          children: new Map(), records: []
+        });
+      }
+      current = current.children.get(seg);
+    }
+  }
+  return root;
+}
+
+/* -- Count all records in a subtree -- */
+function countRecords(node) {
+  let count = node.records.length;
+  for (const [, child] of node.children) count += countRecords(child);
+  return count;
+}
+
+/* -- Find node by full path -- */
+function findNode(root, targetPath) {
+  if (root.fullPath === targetPath) return root;
+  for (const [, child] of root.children) {
+    const found = findNode(child, targetPath);
+    if (found) return found;
+  }
+  return null;
+}
+
+/* -- Render the tree view -- */
+function renderHistoryTree(container, records) {
+  const groups = groupByDirectory(records);
+  const dirPaths = [...groups.keys()];
+  const tree = buildDirectoryTree(dirPaths);
+
+  // Assign records to their directory nodes
+  for (const [dir, recs] of groups) {
+    const node = findNode(tree, dir);
+    if (node) node.records = recs;
+  }
+
+  // Restore expanded state
+  const expandedDirs = new Set(
+    JSON.parse(sessionStorage.getItem('history-expanded-dirs') || '[]')
+  );
+
+  container.innerHTML = renderTreeNode(tree, expandedDirs, 0);
+}
+
+function renderTreeNode(node, expandedDirs, depth) {
+  const isExpanded = expandedDirs.has(node.fullPath);
+  const totalCount = countRecords(node);
+  const maxIndent = Math.min(depth, 6) * 20;
+  let html = '';
+
+  if (depth > 0) {
+    html += `<div class="tree-dir ${isExpanded ? 'expanded' : ''}" data-path="${esc(node.fullPath)}">`;
+    html += `<div class="tree-dir-header" style="padding-left:${maxIndent}px" onclick="toggleHistoryDir(this)">`;
+    html += `<button class="tree-dir-toggle">${isExpanded ? '&#9660;' : '&#9654;'}</button>`;
+    html += `<span class="tree-dir-icon">\uD83D\uDCC1</span>`;
+    html += `<span class="tree-dir-name">${esc(node.name)}</span>`;
+    html += `<span class="tree-dir-count">${totalCount} 个文件</span>`;
+    html += `<button class="icon-btn-sm" onclick="event.stopPropagation();openHistoryFolder('${esc(node.fullPath).replace(/'/g, "\\'")}')" title="打开文件夹">\uD83D\uDCC2</button>`;
+    html += `</div>`;
+    html += `<div class="tree-children" style="display:${isExpanded ? 'block' : 'none'}">`;
+  }
+
+  // Render child directories
+  for (const [, child] of node.children) {
+    html += renderTreeNode(child, expandedDirs, depth + 1);
+  }
+
+  // Render records at this level
+  if (node.records.length > 0) {
+    const recIndent = Math.min(depth + 1, 7) * 20;
+    html += `<table class="history-table tree-records" style="margin-left:${recIndent}px">`;
+    html += `<thead><tr><th>标题</th><th>格式</th><th>状态</th><th>路径</th><th>时间</th><th>操作</th></tr></thead><tbody>`;
+    for (const h of node.records) {
+      html += renderHistoryRow(h);
+    }
+    html += `</tbody></table>`;
+  }
+
+  if (depth > 0) {
+    html += `</div></div>`;
+  }
+
+  return html;
+}
+
+function renderHistoryRow(h) {
+  const pathCell = h.output_path && (h.status === 'completed' || !h.status)
+    ? `<div class="task-file-path">
+         <span class="path-text" title="${esc(h.output_path)}">${esc(h.output_path)}</span>
+         <button class="icon-btn-sm" onclick="copyPath(this, '${esc(h.output_path).replace(/'/g, "\\'")}')" title="复制路径">\uD83D\uDCCB</button>
+         <button class="icon-btn-sm" onclick="openHistoryFolder('${esc(h.output_path).replace(/'/g, "\\'")}')" title="打开文件夹">\uD83D\uDCC2</button>
+       </div>`
+    : '<span style="color:var(--fg3)">-</span>';
+
+  return `<tr>
+    <td title="${esc(h.url)}">${esc(h.title || h.url)}</td>
+    <td>${esc(h.format_note || h.ext || '-')}</td>
+    <td><span class="task-status ${h.status || 'completed'}">${statusText(h.status || 'completed')}</span></td>
+    <td>${pathCell}</td>
+    <td style="color:var(--fg3);font-size:12px">${formatTime(h.created_at)}</td>
+    <td>
+      <button class="btn btn-ghost btn-sm" onclick="redownload('${esc(h.url)}')">重下</button>
+      <button class="btn btn-ghost btn-sm" onclick="deleteHistory(${h.id})">删除</button>
+    </td>
+  </tr>`;
+}
+
+/* -- Toggle expand/collapse -- */
+function toggleHistoryDir(headerEl) {
+  const dirEl = headerEl.closest('.tree-dir');
+  if (!dirEl) return;
+  const dirPath = dirEl.dataset.path;
+  const isExpanded = dirEl.classList.toggle('expanded');
+  const childrenEl = dirEl.querySelector(':scope > .tree-children');
+  if (childrenEl) childrenEl.style.display = isExpanded ? 'block' : 'none';
+  const toggleBtn = headerEl.querySelector('.tree-dir-toggle');
+  if (toggleBtn) toggleBtn.innerHTML = isExpanded ? '&#9660;' : '&#9654;';
+
+  // Persist state
+  const expandedDirs = new Set(
+    JSON.parse(sessionStorage.getItem('history-expanded-dirs') || '[]')
+  );
+  if (isExpanded) expandedDirs.add(dirPath);
+  else expandedDirs.delete(dirPath);
+  sessionStorage.setItem('history-expanded-dirs', JSON.stringify([...expandedDirs]));
+}
+
+function expandAllDirs() {
+  document.querySelectorAll('.tree-dir:not(.expanded)').forEach(dirEl => {
+    dirEl.classList.add('expanded');
+    const childrenEl = dirEl.querySelector(':scope > .tree-children');
+    if (childrenEl) childrenEl.style.display = 'block';
+    const toggleBtn = dirEl.querySelector('.tree-dir-toggle');
+    if (toggleBtn) toggleBtn.innerHTML = '&#9660;';
+  });
+  // Save all paths as expanded
+  const paths = [...document.querySelectorAll('.tree-dir')].map(el => el.dataset.path);
+  sessionStorage.setItem('history-expanded-dirs', JSON.stringify(paths));
+}
+
+function collapseAllDirs() {
+  document.querySelectorAll('.tree-dir.expanded').forEach(dirEl => {
+    dirEl.classList.remove('expanded');
+    const childrenEl = dirEl.querySelector(':scope > .tree-children');
+    if (childrenEl) childrenEl.style.display = 'none';
+    const toggleBtn = dirEl.querySelector('.tree-dir-toggle');
+    if (toggleBtn) toggleBtn.innerHTML = '&#9654;';
+  });
+  sessionStorage.setItem('history-expanded-dirs', '[]');
+}
+
+/* -- Open folder by path (for history) -- */
+async function openHistoryFolder(path) {
+  const res = await api('/api/open-folder', { method: 'POST', body: { path } });
+  if (res.error) showMsg('download-msg', res.error, 'error');
 }
 
 async function deleteHistory(id) {

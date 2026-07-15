@@ -365,6 +365,35 @@ label{font-size:12px;color:var(--fg2);margin-bottom:4px;display:block}
 .task-table .task-status.pending{background:var(--bg4);color:var(--fg3)}
 .task-table .task-status.cancelled{background:var(--bg4);color:var(--fg3)}
 
+/* ─── History Tree View ────────────────────────────── */
+.tree-dir{margin-bottom:2px}
+.tree-dir-header{display:flex;align-items:center;gap:6px;padding:8px 12px;cursor:pointer;
+  border-radius:6px;transition:background .15s;font-size:13px}
+.tree-dir-header:hover{background:var(--bg3)}
+.tree-dir-toggle{width:18px;height:18px;border:none;background:none;color:var(--fg3);
+  cursor:pointer;font-size:10px;display:inline-flex;align-items:center;justify-content:center;
+  flex-shrink:0;transition:transform .2s;padding:0}
+.tree-dir-icon{font-size:16px;flex-shrink:0}
+.tree-dir-name{font-weight:600;color:var(--fg);flex-shrink:0}
+.tree-dir-count{font-size:11px;color:var(--fg3);margin-left:auto;padding:1px 6px;
+  border-radius:4px;background:var(--bg4)}
+.tree-children{border-left:1px solid var(--border);margin-left:9px;padding-left:0}
+.tree-records{margin-top:4px;margin-bottom:8px;width:calc(100% - 20px)}
+.tree-records th{font-size:11px;padding:6px 10px}
+.tree-records td{font-size:12px;padding:6px 10px}
+.history-table .task-file-path{max-width:280px}
+.history-table .path-text{max-width:200px}
+
+/* ─── Template Help (Settings) ─────────────────────── */
+.template-help{margin-top:8px}
+.template-vars{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.template-var{display:inline-block;padding:3px 10px;border-radius:4px;background:var(--bg4);
+  color:var(--accent2);font-size:12px;cursor:pointer;transition:all .15s;
+  font-family:Consolas,'Courier New',monospace}
+.template-var:hover{background:var(--accent);color:#fff}
+.template-preview{font-size:12px;color:var(--fg2);padding:6px 10px;background:var(--bg);
+  border-radius:6px;border:1px solid var(--border);font-family:Consolas,'Courier New',monospace}
+
 /* ─── Responsive ───────────────────────────────────── */
 @media(max-width:768px){
   .sidebar{width:56px}

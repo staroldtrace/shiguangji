@@ -84,6 +84,28 @@ def _find_ffmpeg():
 FFMPEG_PATH = _find_ffmpeg()
 
 
+# ── 用户友好模板 → yt-dlp 模板 变量映射 ───────────────────
+_TEMPLATE_VAR_MAP = {
+    '${视频标题}': '%(title)s',
+    '${日期}':    '%(upload_date)s',
+    '${平台}':    '%(extractor)s',
+    '${UP主}':    '%(uploader)s',
+    '${时长}':    '%(duration_string)s',
+}
+
+def translate_output_template(user_template: str) -> str:
+    """将用户友好的 ${变量} 模板翻译为 yt-dlp 的 %(field)s 模板"""
+    result = user_template or '${日期}-${视频标题}'
+    for user_var, ytdlp_token in _TEMPLATE_VAR_MAP.items():
+        result = result.replace(user_var, ytdlp_token)
+    # 如果没有扩展名 token，自动追加
+    if '%(ext)s' not in result:
+        result += '.%(ext)s'
+    # 清理 Windows 不允许的文件名字符（不影响 %(token)s 内部）
+    result = re.sub(r'[<>:"|?*]', '_', result)
+    return result
+
+
 @dataclass
 class DownloadTask:
     """下载任务"""
@@ -511,14 +533,14 @@ class DownloadManager:
             download_dir = os.path.join(download_dir, task_id)
         os.makedirs(download_dir, exist_ok=True)
 
-        output_template = self._settings.get("output_template", "%(title)s.%(ext)s")
+        raw_template = self._settings.get("output_template", "${日期}-${视频标题}")
+        output_template = translate_output_template(raw_template)
         output_path = os.path.join(download_dir, output_template)
 
         cmd = [
             PYTHON, "-m", "yt_dlp",
             "--newline",              # 每行输出，方便实时解析
             "--no-playlist",          # 默认不下载整个播放列表（除非明确指定）
-            "--restrict-filenames",   # 限制文件名为ASCII安全字符，避免Windows路径问题
             "--no-mtime",             # 不修改文件时间戳，减少文件操作
             "-o", output_path,
             "--no-warnings",
