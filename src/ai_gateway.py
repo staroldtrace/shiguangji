@@ -38,12 +38,11 @@ class AIGateway:
     def __init__(self, logger):
         self.logger = logger
         self.config = {}
-        self._load_config()
 
-    def _load_config(self):
-        """Read AI settings from the database."""
+    async def load_config(self):
+        """Read AI settings from the database (async)."""
         try:
-            settings = db.get_settings()
+            settings = await db.get_settings()
             self.config = {
                 "ai_provider": settings.get("ai_provider", "deepseek"),
                 "deepseek_api_key": settings.get("deepseek_api_key", ""),
@@ -76,9 +75,12 @@ class AIGateway:
 
         return provider, base_url, model, api_key
 
-    async def generate_text(self, prompt, system_prompt="", model=None, max_tokens=1200):
+    async def generate_text(self, prompt, system_prompt="", model=None, max_tokens=1200, module="reader"):
         """
         Generate text from a single prompt using the configured provider.
+
+        Args:
+            module: Module name for usage logging (reader/creation/publish).
 
         Returns:
             dict: {"text": str, "prompt_tokens": int, "completion_tokens": int, "model": str}
@@ -98,15 +100,18 @@ class AIGateway:
             api_key=api_key,
             messages=messages,
             max_tokens=max_tokens,
+            module=module,
+            action="generate_text",
         )
 
-    async def chat(self, messages, model=None):
+    async def chat(self, messages, model=None, module="reader"):
         """
         Multi-turn chat completion.
 
         Args:
             messages: List of message dicts with 'role' and 'content'.
             model: Optional model override.
+            module: Module name for usage logging (reader/creation/publish).
 
         Returns:
             dict: {"text": str, "prompt_tokens": int, "completion_tokens": int, "model": str}
@@ -121,9 +126,11 @@ class AIGateway:
             api_key=api_key,
             messages=messages,
             max_tokens=1200,
+            module=module,
+            action="chat",
         )
 
-    async def _call_chat_api(self, provider, base_url, model, api_key, messages, max_tokens):
+    async def _call_chat_api(self, provider, base_url, model, api_key, messages, max_tokens, module="reader", action="generate_text"):
         """Internal: call an OpenAI-compatible chat completions endpoint."""
         headers = {
             "Content-Type": "application/json",
@@ -157,9 +164,9 @@ class AIGateway:
             # Log usage
             cost = self._estimate_cost(provider, model, prompt_tokens, completion_tokens)
             key_source = "developer" if self.config.get("ai_use_developer_key", "true") == "true" else "user"
-            self._log_usage(
-                module="reader",
-                action="generate_text",
+            await self._log_usage(
+                module=module,
+                action=action,
                 provider=provider,
                 model=model,
                 prompt_tokens=prompt_tokens,
@@ -276,10 +283,10 @@ class AIGateway:
 
         return str(local_path)
 
-    def _log_usage(self, module, action, provider, model, prompt_tokens, completion_tokens, cost_usd, key_source):
+    async def _log_usage(self, module, action, provider, model, prompt_tokens, completion_tokens, cost_usd, key_source):
         """Log AI usage to the database."""
         try:
-            db.log_ai_usage(
+            await db.log_ai_usage(
                 module=module,
                 action=action,
                 provider=provider,

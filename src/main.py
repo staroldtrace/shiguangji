@@ -56,6 +56,52 @@ logger.addHandler(_ch)
 ws_manager = WSManager()
 
 
+# ─── 定时发布 Worker ─────────────────────────────────────
+
+async def _scheduled_publish_worker(publish_svc, interval=60):
+    """Background task: check for scheduled publish tasks and execute when due."""
+    import time as _time
+    while True:
+        try:
+            tasks = await db.get_publish_tasks(status="scheduled", limit=20)
+            now = _time.time()
+            for task in tasks:
+                scheduled = task.get("scheduled_at")
+                if not scheduled or scheduled > now:
+                    continue
+                # Time to execute
+                account = await db.get_publish_account(task["account_id"])
+                post_rows = await db.get_publish_posts(limit=1000, offset=0)
+                post = None
+                for p in post_rows:
+                    if p["id"] == task["post_id"]:
+                        post = p
+                        break
+                if not post or not account:
+                    await db.update_publish_task(task["id"], status="failed", error_msg="帖子或账号不存在", finished_at=now)
+                    continue
+
+                try:
+                    result = await publish_svc.publish(
+                        platform=account["platform"],
+                        account_name=account["account_name"],
+                        media_paths=post.get("media_paths") or [],
+                        title=post.get("title", ""),
+                        content=post.get("content", ""),
+                        tags=post.get("tags") or [],
+                    )
+                    status = "success" if result.get("status") == "success" else "failed"
+                    error_msg = result.get("message", "") if status == "failed" else ""
+                    await db.update_publish_task(task["id"], status=status, error_msg=error_msg, finished_at=now)
+                    logger.info(f"[定时发布] 任务 #{task['id']} 完成: {status}")
+                except Exception as e:
+                    await db.update_publish_task(task["id"], status="failed", error_msg=str(e), finished_at=now)
+                    logger.error(f"[定时发布] 任务 #{task['id']} 失败: {e}")
+        except Exception as e:
+            logger.error(f"[定时发布] Worker 异常: {e}")
+        await asyncio.sleep(interval)
+
+
 # ─── 生命周期 ─────────────────────────────────────────────
 
 @asynccontextmanager
@@ -78,6 +124,7 @@ async def lifespan(app: FastAPI):
 
     # AI 网关 — 统一的 AI 调用入口
     ai_gw = AIGateway(logger=logger)
+    await ai_gw.load_config()
 
     # EPUB 服务 — 电子书解析与管理
     epub_svc = EpubService(epub_dir=EPUB_DIR)
@@ -97,6 +144,8 @@ async def lifespan(app: FastAPI):
     await mgr.start_workers()
     logger.info(f"工作协程已启动 (并发数: {mgr.max_concurrent})")
     asyncio.create_task(upd.check())
+    asyncio.create_task(_scheduled_publish_worker(publish_svc))
+    logger.info("定时发布 Worker 已启动 (每60秒检查)")
 
     yield
 

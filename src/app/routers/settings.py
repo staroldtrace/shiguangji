@@ -23,6 +23,10 @@ async def update_settings(payload: dict, request: Request):
     await db.set_settings(payload)
     settings = await db.get_settings()
     request.app.state.manager.update_settings(settings)
+    # Reload AI gateway config if settings include AI-related fields
+    ai_gw = getattr(request.app.state, "ai_gateway", None)
+    if ai_gw:
+        await ai_gw.load_config()
     return {"ok": True, "settings": settings}
 
 

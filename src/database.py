@@ -236,18 +236,53 @@ async def init_db():
                 created_at REAL
             )
         """)
-        # 预置 5 种风格模板
+        # 预置 5 种 Soul Catcher 风格模板（完整移植）
         _seed_templates = [
-            ("读书笔记", "从阅读中提炼感悟与思考", "你是一位文笔优美的书评人。请根据以下灵感，以「{mood}」的情绪基调，围绕「{themes}」主题，写一篇{aesthetic}风格的读书笔记。要求：有书名引入、核心观点提炼、个人感悟、金句摘录。800-1200字。", "书籍封面或阅读场景的文艺插画，暖色调，{aesthetic}风格", '["读书","书评","阅读笔记"]', 1),
-            ("旅行游记", "用文字记录旅途见闻", "你是一位旅行作家。请根据以下灵感，以「{mood}」的情绪，围绕「{themes}」写一篇{aesthetic}风格的旅行游记。要求：有场景描写、感官细节、人文思考、实用tips。800-1200字。", "旅行目的地风景照片风格，{aesthetic}风格，自然光线", '["旅行","游记","探店"]', 1),
-            ("社会评论", "对热点事件的深度思考", "你是一位理性客观的社会评论员。请根据以下灵感，围绕「{themes}」写一篇{aesthetic}风格的社会评论。要求：事件梳理、多角度分析、深层原因探讨、建设性建议。800-1200字。", "新闻纪实风格的场景插画，{aesthetic}风格", '["社会","评论","深度"]', 1),
-            ("思辨随笔", "哲学与生活的碰撞", "你是一位善于思辨的散文家。请根据以下灵感，以「{mood}」的情绪，围绕「{themes}」写一篇{aesthetic}风格的思辨随笔。要求：从生活小事引入、哲学思辨、层层递进、开放性结尾。800-1200字。", "抽象艺术风格插画，{aesthetic}风格，留白较多", '["思考","哲学","随笔"]', 1),
-            ("知识分享", "让复杂知识变得易懂", "你是一位知识博主。请根据以下灵感，围绕「{themes}」写一篇{aesthetic}风格的知识分享文。要求：痛点引入、核心知识点、实操步骤、总结回顾。800-1200字。语言亲切易懂。", "信息图表风格的知识卡片，{aesthetic}风格，清晰排版", '["知识","干货","教程"]', 1),
+            (
+                "温柔叙事", "适合生活感悟、情感随笔，文字温暖，画面柔和",
+                "请用温柔、细腻的笔触，将以下内容改写为一篇自媒体文案。要求：字数300-500字，开头有吸引人的场景描写，结尾有互动引导。\n\n内容：{content}\n情绪基调：{mood}\n主题：{themes}\n美学风格：{aesthetic}",
+                "A soft, warm, minimalist scene: {content}. Style: {aesthetic}, warm lighting, pastel colors, cinematic composition.",
+                '["温柔","生活记录","情感","治愈"]',
+                '{"xiaohongshu":"标题要带emoji，文案要亲切如闺蜜聊天","douyin":"开头3秒要有视觉冲击或情感共鸣","kuaishou":"接地气，贴近普通人生活","bilibili":"可以稍长，有深度分析或个人感悟"}',
+                1,
+            ),
+            (
+                "犀利观点", "适合评论、观点输出，文字犀利，观点明确",
+                "请用犀利、有态度的语言，将以下内容改写为一篇观点鲜明的自媒体文案。要求：直击痛点，有理有据，结尾引发讨论。\n\n内容：{content}\n情绪基调：{mood}\n主题：{themes}",
+                "A bold, high-contrast image representing: {content}. Style: {aesthetic}, dramatic lighting, strong colors, sharp edges.",
+                '["观点","犀利","深度","思考"]',
+                '{"xiaohongshu":"用姐妹们开头，语气要像在爆料","douyin":"语速要快，节奏感强，金句频出","kuaishou":"说人话，直接点，别绕弯子","bilibili":"可以有数据、有引用，做成科普or吐槽风格"}',
+                1,
+            ),
+            (
+                "美学欣赏", "适合艺术、设计、摄影内容，文字有审美，画面讲究",
+                "请用有审美品味的语言，将以下内容改写为一篇艺术欣赏类文案。要求：用词典雅，描写细腻，有画面感。\n\n内容：{content}\n美学风格：{aesthetic}\n情绪基调：{mood}",
+                "An artistic, aesthetic masterpiece: {content}. Style: {aesthetic}, museum quality, perfect composition, artistic lighting.",
+                '["美学","艺术","设计","欣赏"]',
+                '{"xiaohongshu":"标题要文艺，文案要有氛围感","douyin":"画面要美，BGM要搭","kuaishou":"朴实点说这玩意儿真好看","bilibili":"可以做成审美提升系列，有深度"}',
+                1,
+            ),
+            (
+                "技术拆解", "适合技术分享、教程，逻辑清晰，步骤详细",
+                "请用清晰、专业的语言，将以下内容改写为一篇技术分享文案。要求：逻辑清晰，步骤详细，有代码示例或实操建议。\n\n内容：{content}\n主题：{themes}",
+                "A clean, tech-themed visual: {content}. Style: {aesthetic}, clean lines, tech blue and white, minimalist tech.",
+                '["技术","教程","干货","编程"]',
+                '{"xiaohongshu":"开头要程序员必看这种吸引眼球的","douyin":"快节奏，直接上干货","kuaishou":"接地气地讲技术，别整专业词","bilibili":"详细教程风，可以有代码讲解、实操演示"}',
+                1,
+            ),
+            (
+                "抽象诗意", "适合氛围感、意识流内容，文字朦胧，画面抽象",
+                "请用诗意的、朦胧的语言，将以下内容改写为一篇氛围感文案。要求：文字要有画面感，留白多，引发想象。\n\n内容：{content}\n情绪基调：{mood}\n美学风格：{aesthetic}",
+                "An abstract, dreamy scene: {content}. Style: {aesthetic}, soft focus, dreamy lighting, surreal elements.",
+                '["诗意","氛围感","抽象","艺术"]',
+                '{"xiaohongshu":"标题要读不懂但好看那种感觉","douyin":"画面要美，音乐要意境","kuaishou":"简单点说这玩意儿挺玄乎","bilibili":"可以做成深夜电台风格，慢节奏"}',
+                1,
+            ),
         ]
-        for name, desc, cp, ip, tags, builtin in _seed_templates:
+        for name, desc, cp, ip, tags, pa, builtin in _seed_templates:
             await db.execute(
-                "INSERT OR IGNORE INTO templates (name, description, copy_prompt, image_prompt, tags, is_builtin, created_at) VALUES (?,?,?,?,?,?,?)",
-                (name, desc, cp, ip, tags, builtin, time.time()),
+                "INSERT OR IGNORE INTO templates (name, description, copy_prompt, image_prompt, tags, platform_adaptation, is_builtin, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                (name, desc, cp, ip, tags, pa, builtin, time.time()),
             )
 
         # ── Publish 表 ──
@@ -1119,6 +1154,39 @@ async def get_publish_posts(limit=50, offset=0):
             d["tags"] = json.loads(d.get("tags", "[]") or "[]")
             results.append(d)
         return results
+
+
+async def get_publish_post(post_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        row = await db.execute("SELECT * FROM publish_posts WHERE id = ?", (post_id,))
+        r = await row.fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["media_paths"] = json.loads(d.get("media_paths", "[]") or "[]")
+        d["tags"] = json.loads(d.get("tags", "[]") or "[]")
+        return d
+
+
+async def update_publish_post(post_id, **kwargs):
+    if "media_paths" in kwargs and isinstance(kwargs["media_paths"], list):
+        kwargs["media_paths"] = json.dumps(kwargs["media_paths"], ensure_ascii=False)
+    if "tags" in kwargs and isinstance(kwargs["tags"], list):
+        kwargs["tags"] = json.dumps(kwargs["tags"], ensure_ascii=False)
+    if not kwargs:
+        return
+    sets = ", ".join(f"{k} = ?" for k in kwargs)
+    vals = list(kwargs.values()) + [post_id]
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(f"UPDATE publish_posts SET {sets} WHERE id = ?", vals)
+        await db.commit()
+
+
+async def delete_publish_post(post_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM publish_posts WHERE id = ?", (post_id,))
+        await db.commit()
 
 
 async def add_publish_task(post_id, account_id, platform, scheduled_at=None):

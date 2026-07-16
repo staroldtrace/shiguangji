@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request, Query
 from fastapi.responses import JSONResponse
 
 import database as db
+import soul_analyzer as sa
 
 logger = logging.getLogger("shiguangji")
 
@@ -285,6 +286,134 @@ async def delete_draft(draft_id: int):
         return JSONResponse(status_code=500, content={"error": f"删除草稿失败: {e}"})
 
 
+# ── Soul Analyzer ────────────────────────────────────────
+
+@router.post("/analyze")
+async def analyze_content(payload: dict):
+    """分析灵感内容，提取情绪/主题/美学/推荐风格"""
+    content = (payload.get("content") or "").strip()
+    if not content:
+        return JSONResponse(status_code=400, content={"error": "内容不能为空"})
+    try:
+        result = sa.analyze_content(content)
+        return result
+    except Exception as e:
+        logger.error(f"[creation] 分析失败: {e}", exc_info=True)
+        return JSONResponse(status_code=500, content={"error": f"分析失败: {e}"})
+
+
+# ── Draft Generation Pipeline ────────────────────────────
+
+@router.post("/drafts/generate")
+async def generate_draft_pipeline(payload: dict, request: Request):
+    """
+    一键生成流水线：灵感 → 分析 → 模板匹配 → AI生成文案 → 存草稿
+    参数:
+        whisper_ids: 灵感ID列表
+        style: 风格模板名（可选，不传则自动匹配）
+        platform: 目标平台（可选）
+        auto_generate: 是否自动调用AI生成文案（默认 true）
+    """
+    whisper_ids = payload.get("whisper_ids") or []
+    if not whisper_ids:
+        return JSONResponse(status_code=400, content={"error": "请选择至少一条灵感"})
+
+    platform = (payload.get("platform") or "").strip()
+    auto_generate = payload.get("auto_generate", True)
+
+    try:
+        # ── 1. 加载灵感 ──
+        whispers = []
+        for wid in whisper_ids:
+            w = await db.get_whisper(wid)
+            if w:
+                whispers.append(w)
+        if not whispers:
+            return JSONResponse(status_code=400, content={"error": "未找到任何有效灵感记录"})
+
+        # ── 2. Soul Analyzer 分析 ──
+        analysis = sa.analyze_whispers(whispers)
+        mood = analysis["mood"]
+        themes = analysis["themes"]
+        aesthetic = analysis["aesthetic"]
+        all_tags = analysis["all_tags"]
+        combined = analysis["combined_content"]
+
+        # ── 3. 风格匹配 ──
+        style = (payload.get("style") or "").strip()
+        if not style:
+            style = analysis["recommended_style"]
+
+        # ── 4. 构建提示词 ──
+        themes_str = "、".join(themes)
+        prompts = sa.build_prompt(style, combined, mood, themes_str, aesthetic, platform)
+
+        # ── 5. 生成标题 ──
+        title = payload.get("title", "")
+        if not title:
+            first = whispers[0]["content"]
+            title = first[:20] + ("..." if len(first) > 20 else "")
+
+        # ── 6. 存储初始草稿 ──
+        draft_id = await db.add_draft(
+            whisper_ids=whisper_ids,
+            title=title,
+            style=style,
+            prompt=prompts["copy_prompt"],
+            copy_text=combined,
+            tags=all_tags,
+            platform=platform,
+        )
+
+        # ── 7. 可选: 自动调用 AI 生成文案 ──
+        generated_text = ""
+        image_url = ""
+        if auto_generate:
+            gateway = _get_ai_gateway(request)
+            if gateway:
+                # 生成文案
+                result = await gateway.generate_text(
+                    prompt=prompts["copy_prompt"],
+                    system_prompt=prompts["system_prompt"],
+                    module="creation",
+                )
+                generated_text = result.get("text", "")
+                if generated_text and not generated_text.startswith("[Error"):
+                    await db.update_draft(draft_id, copy=generated_text)
+
+                # 生成配图
+                try:
+                    img_result = await gateway.generate_image(
+                        prompt=prompts["image_prompt"],
+                    )
+                    image_url = img_result.get("image_url", "")
+                    if image_url:
+                        await db.update_draft(draft_id, image_urls=[image_url])
+                except Exception as img_err:
+                    logger.warning(f"[creation] 配图生成失败（非致命）: {img_err}")
+
+        # ── 8. 返回完整结果 ──
+        draft = await db.get_draft(draft_id)
+        return {
+            **draft,
+            "analysis": {
+                "mood": mood,
+                "themes": themes,
+                "aesthetic": aesthetic,
+                "recommended_style": analysis["recommended_style"],
+            },
+            "prompts": prompts,
+            "generated_text": generated_text,
+            "image_url": image_url,
+        }
+
+    except JSONResponse:
+        raise
+    except Exception as e:
+        logger.error(f"[creation] 一键生成失败: {e}", exc_info=True)
+        return JSONResponse(status_code=500, content={"error": f"生成失败: {e}"})
+
+
 # ── AI Features ───────────────────────────────────────────
 
 @router.post("/ai/generate-text")
@@ -306,25 +435,11 @@ async def ai_generate_text(payload: dict, request: Request):
             prompt=prompt,
             system_prompt=system_prompt,
             model=model,
+            module="creation",
         )
         text = result.get("text", "")
         tokens_used = result.get("tokens_used", 0)
         model_used = result.get("model", model or "unknown")
-
-        # 记录用量
-        try:
-            await db.log_ai_usage(
-                module="creation",
-                action="generate_text",
-                provider=result.get("provider", ""),
-                model=model_used,
-                prompt_tokens=result.get("prompt_tokens", 0),
-                completion_tokens=result.get("completion_tokens", 0),
-                cost_usd=result.get("cost_usd", 0),
-                key_source=result.get("key_source", "user"),
-            )
-        except Exception as log_err:
-            logger.warning(f"[creation] AI 用量记录失败: {log_err}")
 
         return {"text": text, "tokens_used": tokens_used, "model": model_used}
 

@@ -3,7 +3,19 @@ import json
 import os
 import base64
 import logging
+import sys
 from pathlib import Path
+
+
+# Correct Python path for this Windows environment
+_PYTHON_PATH = r"C:\Users\32485\.workbuddy\binaries\python\versions\3.13.12\python.exe"
+_FALLBACK_PYTHON = sys.executable  # Current Python interpreter
+
+# sau CLI known locations
+_SAU_CANDIDATES = [
+    Path("D:/AI/Github/auto_socitymedia_upload/social-auto-upload-main/sau_cli.py"),
+    Path("D:/AI/Github/auto_socitymedia_upload/social-auto-upload-main/.venv/Scripts/sau.exe"),
+]
 
 
 class PublishService:
@@ -30,17 +42,31 @@ class PublishService:
             sau = shutil.which("sau")
             if sau:
                 return sau
-        except:
+        except Exception:
             pass
-        # Check common locations
-        candidates = [
-            Path.home() / ".local" / "bin" / "sau",
-            Path("D:/AI/Github/auto_socitymedia_upload/social-auto-upload-main/sau_cli.py"),
-        ]
-        for c in candidates:
+        # Check known locations
+        for c in _SAU_CANDIDATES:
             if c.exists():
                 return str(c)
         return None
+
+    def _get_python(self):
+        """Get the correct Python executable path"""
+        if os.path.isfile(_PYTHON_PATH):
+            return _PYTHON_PATH
+        return _FALLBACK_PYTHON
+
+    def _build_cmd(self, *args):
+        """Build a command with the correct Python + sau CLI"""
+        sau = self._find_sau()
+        if not sau:
+            return None
+        python = self._get_python()
+        if sau.endswith('.py'):
+            return [python, sau] + list(args)
+        else:
+            # sau.exe (compiled), no Python needed
+            return [sau] + list(args)
 
     def get_platforms(self):
         return self.PLATFORMS
@@ -54,15 +80,14 @@ class PublishService:
         if cookie_path.exists():
             return {"status": "already_logged_in", "cookie_file": str(cookie_path)}
 
-        sau = self._find_sau()
-        if not sau:
+        cmd = self._build_cmd("login", "--platform", platform, "--account", account_name)
+        if not cmd:
             return {
                 "status": "sau_not_found",
                 "message": "未找到 social-auto-upload。请安装: pip install social-auto-upload 或将项目放在 D:/AI/Github/auto_socitymedia_upload/"
             }
 
         try:
-            cmd = ["python", sau, "login", "--platform", platform, "--account", account_name]
             proc = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdout=asyncio.subprocess.PIPE,
@@ -86,14 +111,13 @@ class PublishService:
         if not cookie_path.exists():
             return {"valid": False, "message": "Cookie 文件不存在"}
 
-        sau = self._find_sau()
-        if not sau:
+        cmd = self._build_cmd("check", "--platform", platform, "--account", account_name)
+        if not cmd:
             # If sau not found, just check file exists and is not empty
             size = cookie_path.stat().st_size
             return {"valid": size > 10, "message": f"Cookie 文件存在 ({size} bytes)，但未安装 sau 无法在线验证"}
 
         try:
-            cmd = ["python", sau, "check", "--platform", platform, "--account", account_name]
             proc = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdout=asyncio.subprocess.PIPE,
@@ -109,25 +133,25 @@ class PublishService:
 
     async def publish(self, platform, account_name, media_paths, title="", content="", tags=None, content_type="video"):
         """Publish content to a platform"""
-        sau = self._find_sau()
-        if not sau:
-            return {"status": "error", "message": "未找到 social-auto-upload"}
-
-        cmd = ["python", sau, "publish", "--platform", platform, "--account", account_name]
+        cmd_args = ["publish", "--platform", platform, "--account", account_name]
 
         if content_type == "video" and media_paths:
-            cmd.extend(["--type", "video", "--video", media_paths[0]])
+            cmd_args.extend(["--type", "video", "--video", media_paths[0]])
         elif content_type == "image" and media_paths:
             for p in media_paths:
-                cmd.extend(["--image", p])
+                cmd_args.extend(["--image", p])
 
         if title:
-            cmd.extend(["--title", title])
+            cmd_args.extend(["--title", title])
         if content:
-            cmd.extend(["--desc", content])
+            cmd_args.extend(["--desc", content])
         if tags:
             for t in tags[:5]:
-                cmd.extend(["--tag", t])
+                cmd_args.extend(["--tag", t])
+
+        cmd = self._build_cmd(*cmd_args)
+        if not cmd:
+            return {"status": "error", "message": "未找到 social-auto-upload"}
 
         try:
             proc = await asyncio.create_subprocess_exec(

@@ -301,40 +301,11 @@ async function savePost() {
   const content = document.getElementById('post-content').value.trim();
   if (!content) { showMsg('post-modal-msg', '内容不能为空', 'error'); return; }
 
-  const accountIds = Array.from(document.querySelectorAll('.publish-account-check:checked')).map(cb => cb.value);
-
   const body = {
     title,
     content,
     tags: document.getElementById('post-tags').value.split(',').map(t => t.trim()).filter(Boolean),
-    account_ids: accountIds,
   };
-
-  // Handle file upload if present
-  const fileInput = document.getElementById('post-media');
-  if (fileInput && fileInput.files.length) {
-    const formData = new FormData();
-    formData.append('title', title);
-    formData.append('content', content);
-    formData.append('tags', JSON.stringify(body.tags));
-    formData.append('account_ids', JSON.stringify(accountIds));
-    for (const file of fileInput.files) {
-      formData.append('media', file);
-    }
-    try {
-      const res = await fetch('/api/publish/posts', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (data.error) { showMsg('post-modal-msg', data.error, 'error'); return; }
-      showMsg('post-modal-msg', '内容已创建', 'success');
-      editingPostId = data.id || null;
-      await loadPublishPosts();
-      setTimeout(() => closeModal('post-modal'), 800);
-      return;
-    } catch (e) {
-      showMsg('post-modal-msg', '上传失败: ' + e.message, 'error');
-      return;
-    }
-  }
 
   try {
     if (editingPostId) {
@@ -348,7 +319,7 @@ async function savePost() {
       showMsg('post-modal-msg', '内容已创建', 'success');
     }
     await loadPublishPosts();
-    setTimeout(() => closeModal('post-modal'), 800);
+    // Don't close modal yet — user may want to publish immediately
   } catch (e) {
     showMsg('post-modal-msg', '操作失败: ' + e.message, 'error');
   }
