@@ -85,8 +85,9 @@ function onPageLoad(page) {
     loadLicenseStatus();
   }
   if (page === 'reader') loadBookshelf();
-  if (page === 'creation') { loadWhispers(); loadCategories(); }
+  if (page === 'creation') { loadWhispers(); loadCategories(); loadRadarTopics(); }
   if (page === 'publish') { loadPublishAccounts(); loadPlatforms(); }
+  if (page === 'analytics') loadAnalytics();
 }
 
 function getCurrentPage() {

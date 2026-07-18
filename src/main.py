@@ -27,7 +27,7 @@ from updater import Updater
 from app.ws import WSManager
 
 # ── 路由模块 ──────────────────────────────────────────────
-from app.routers import download, graph, settings, reader, creation, publish
+from app.routers import download, graph, settings, reader, creation, publish, analytics, souls, radar
 
 # ─── 日志配置 ─────────────────────────────────────────────
 
@@ -173,6 +173,9 @@ app.include_router(settings.router)
 app.include_router(reader.router)
 app.include_router(creation.router)
 app.include_router(publish.router)
+app.include_router(analytics.router)
+app.include_router(souls.router)
+app.include_router(radar.router)
 
 
 # ─── WebSocket ────────────────────────────────────────────

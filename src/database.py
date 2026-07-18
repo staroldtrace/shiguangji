@@ -421,6 +421,83 @@ async def init_db():
         """)
         await db.execute("CREATE INDEX IF NOT EXISTS idx_ai_usage_created ON ai_usage(created_at)")
 
+        # ── Analytics & Souls (v3 闭环：反馈端 + Soul 反哺) ──
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS publish_metrics (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER,
+                platform TEXT NOT NULL,
+                views INTEGER DEFAULT 0,
+                likes INTEGER DEFAULT 0,
+                collects INTEGER DEFAULT 0,
+                comments INTEGER DEFAULT 0,
+                shares INTEGER DEFAULT 0,
+                interaction_rate REAL DEFAULT 0,
+                is_hit INTEGER DEFAULT 0,
+                fetched_at REAL,
+                UNIQUE(post_id, platform)
+            )
+        """)
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_metrics_platform ON publish_metrics(platform)")
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_metrics_hit ON publish_metrics(is_hit)")
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS hit_patterns (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                platform TEXT NOT NULL,
+                feature_type TEXT NOT NULL,
+                pattern_desc TEXT,
+                evidence_ids TEXT DEFAULT '[]',
+                confidence REAL DEFAULT 0,
+                updated_at REAL
+            )
+        """)
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_hit_patterns_platform ON hit_patterns(platform)")
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS platform_souls (
+                platform TEXT PRIMARY KEY,
+                version INTEGER DEFAULT 1,
+                tone TEXT DEFAULT '',
+                auto_rules TEXT DEFAULT '',
+                hit_patterns_count INTEGER DEFAULT 0,
+                updated_at REAL
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS soul_versions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                platform TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                content TEXT,
+                hit_patterns_count INTEGER DEFAULT 0,
+                updated_at REAL
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS topic_candidates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source TEXT NOT NULL,
+                title TEXT,
+                summary TEXT DEFAULT '',
+                heat_score REAL DEFAULT 0,
+                platform TEXT DEFAULT '',
+                url TEXT DEFAULT '',
+                status TEXT DEFAULT 'new',
+                fetched_at REAL
+            )
+        """)
+        # 预置平台 Soul 初版（tone 为人工维护，auto_rules 待爆款分析填充）
+        _seed_souls = [
+            ("xiaohongshu", "温暖、生活化、有画面感，第一人称，多用短句和换行。标题常带 emoji。"),
+            ("douyin", "快节奏、强钩子，前3秒抓人，口语化，金句频出。"),
+            ("bilibili", "可稍长，有深度分析或个人感悟，语气真诚，可带数据与引用。"),
+            ("wechat", "结构完整，逻辑清晰，适合深度阅读，标题点明价值。"),
+        ]
+        for _plat, _tone in _seed_souls:
+            await db.execute(
+                "INSERT OR IGNORE INTO platform_souls (platform, version, tone, auto_rules, hit_patterns_count, updated_at) VALUES (?,?,?,?,?,?)",
+                (_plat, 1, _tone, "", 0, time.time()),
+            )
+
         await db.commit()
 
 
@@ -1648,3 +1725,229 @@ async def get_ai_usage(module=None, days=30):
         total_tokens = sum(r["prompt_tokens"] + r["completion_tokens"] for r in records)
         total_cost = sum(r["cost_usd"] for r in records)
         return {"records": records[-50:], "total_tokens": total_tokens, "total_cost": total_cost, "total_calls": len(records)}
+
+
+# ─── Analytics: 发布数据回收 ──────────────────────────────
+
+async def upsert_publish_metrics(post_id, platform, views=0, likes=0, collects=0, comments=0, shares=0, is_hit=None):
+    """新增或更新某条发布内容在某平台的互动数据（post_id+platform 唯一）"""
+    views = max(int(views or 0), 0)
+    interaction_rate = round((likes + collects + comments) / max(views, 1), 4)
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        # 先查是否已存在，决定 is_hit 是否覆盖
+        if is_hit is None:
+            cur = await db.execute(
+                "SELECT is_hit FROM publish_metrics WHERE post_id=? AND platform=?",
+                (post_id, platform),
+            )
+            row = await cur.fetchone()
+            is_hit = row[0] if row else 0
+        await db.execute(
+            """INSERT INTO publish_metrics
+               (post_id, platform, views, likes, collects, comments, shares, interaction_rate, is_hit, fetched_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(post_id, platform) DO UPDATE SET
+                 views=excluded.views, likes=excluded.likes, collects=excluded.collects,
+                 comments=excluded.comments, shares=excluded.shares,
+                 interaction_rate=excluded.interaction_rate, is_hit=excluded.is_hit, fetched_at=excluded.fetched_at""",
+            (post_id, platform, views, likes, collects, comments, shares, interaction_rate, int(is_hit), now),
+        )
+        await db.commit()
+    return interaction_rate
+
+
+async def get_publish_metrics(platform=None, only_hits=False, limit=100, offset=0):
+    """获取发布互动数据列表（带帖子标题）"""
+    q = """SELECT m.*, p.title as post_title, p.tags as post_tags
+           FROM publish_metrics m
+           LEFT JOIN publish_posts p ON m.post_id = p.id
+           WHERE 1=1"""
+    p = []
+    if platform:
+        q += " AND m.platform = ?"
+        p.append(platform)
+    if only_hits:
+        q += " AND m.is_hit = 1"
+    q += " ORDER BY m.interaction_rate DESC LIMIT ? OFFSET ?"
+    p += [limit, offset]
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        rows = await db.execute(q, p)
+        results = []
+        for r in await rows.fetchall():
+            d = dict(r)
+            d["post_tags"] = json.loads(d.get("post_tags", "[]") or "[]")
+            results.append(d)
+        return results
+
+
+async def get_metrics_overview():
+    """按平台聚合互动数据总览"""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        rows = await db.execute(
+            """SELECT platform,
+                      COUNT(*) as posts,
+                      SUM(views) as views,
+                      SUM(likes) as likes,
+                      SUM(collects) as collects,
+                      SUM(comments) as comments,
+                      SUM(shares) as shares,
+                      AVG(interaction_rate) as avg_rate,
+                      SUM(is_hit) as hits
+               FROM publish_metrics GROUP BY platform ORDER BY views DESC"""
+        )
+        return [dict(r) for r in await rows.fetchall()]
+
+
+async def set_metric_hit(post_id, platform, is_hit):
+    """标记某条为爆款"""
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "UPDATE publish_metrics SET is_hit=? WHERE post_id=? AND platform=?",
+            (1 if is_hit else 0, post_id, platform),
+        )
+        await db.commit()
+
+
+# ─── Analytics: 爆款特征 ──────────────────────────────────
+
+async def add_hit_pattern(platform, feature_type, pattern_desc, evidence_ids=None, confidence=1.0):
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT INTO hit_patterns (platform, feature_type, pattern_desc, evidence_ids, confidence, updated_at) VALUES (?,?,?,?,?,?)",
+            (platform, feature_type, pattern_desc,
+             json.dumps(evidence_ids or [], ensure_ascii=False), float(confidence), now),
+        )
+        await db.commit()
+        return cur.lastrowid
+
+
+async def get_hit_patterns(platform=None, limit=100):
+    q = "SELECT * FROM hit_patterns WHERE 1=1"
+    p = []
+    if platform:
+        q += " AND platform = ?"
+        p.append(platform)
+    q += " ORDER BY updated_at DESC LIMIT ?"
+    p.append(limit)
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        rows = await db.execute(q, p)
+        results = []
+        for r in await rows.fetchall():
+            d = dict(r)
+            d["evidence_ids"] = json.loads(d.get("evidence_ids", "[]") or "[]")
+            results.append(d)
+        return results
+
+
+async def clear_hit_patterns(platform=None):
+    async with aiosqlite.connect(DB_PATH) as db:
+        if platform:
+            await db.execute("DELETE FROM hit_patterns WHERE platform=?", (platform,))
+        else:
+            await db.execute("DELETE FROM hit_patterns")
+        await db.commit()
+
+
+# ─── 平台 Soul 文件 ───────────────────────────────────────
+
+async def get_platform_soul(platform):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM platform_souls WHERE platform=?", (platform,)) as cur:
+            r = await cur.fetchone()
+            return dict(r) if r else None
+
+
+async def get_all_platform_souls():
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        rows = await db.execute("SELECT * FROM platform_souls ORDER BY platform")
+        return [dict(r) for r in await rows.fetchall()]
+
+
+async def update_platform_soul_tone(platform, tone):
+    """更新人工维护的平台调性段（auto_rules 不动）"""
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "UPDATE platform_souls SET tone=?, updated_at=? WHERE platform=?",
+            (tone, time.time(), platform),
+        )
+        await db.commit()
+
+
+async def update_platform_soul_auto_rules(platform, auto_rules, hit_patterns_count):
+    """用爆款分析结论更新自动规则段，version+1，并留档"""
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        row = await db.execute("SELECT version FROM platform_souls WHERE platform=?", (platform,))
+        r = await row.fetchone()
+        new_version = (r[0] + 1) if r else 1
+        await db.execute(
+            "UPDATE platform_souls SET auto_rules=?, hit_patterns_count=?, version=?, updated_at=? WHERE platform=?",
+            (auto_rules, hit_patterns_count, new_version, now, platform),
+        )
+        # 留档快照
+        soul_row = await db.execute("SELECT tone, auto_rules FROM platform_souls WHERE platform=?", (platform,))
+        sr = await soul_row.fetchone()
+        full_content = json.dumps({"tone": sr[0], "auto_rules": sr[1]}, ensure_ascii=False)
+        await db.execute(
+            "INSERT INTO soul_versions (platform, version, content, hit_patterns_count, updated_at) VALUES (?,?,?,?,?)",
+            (platform, new_version, full_content, hit_patterns_count, now),
+        )
+        await db.commit()
+    return new_version
+
+
+async def get_soul_versions(platform=None, limit=20):
+    q = "SELECT * FROM soul_versions WHERE 1=1"
+    p = []
+    if platform:
+        q += " AND platform = ?"
+        p.append(platform)
+    q += " ORDER BY version DESC LIMIT ?"
+    p.append(limit)
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        rows = await db.execute(q, p)
+        return [dict(r) for r in await rows.fetchall()]
+
+
+# ─── 发现端：选题候选 ─────────────────────────────────────
+
+async def add_topic_candidate(source, title, summary="", heat_score=0, platform="", url=""):
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT INTO topic_candidates (source, title, summary, heat_score, platform, url, status, fetched_at) VALUES (?,?,?,?,?,?,?,?)",
+            (source, title, summary, float(heat_score), platform, url, "new", now),
+        )
+        await db.commit()
+        return cur.lastrowid
+
+
+async def get_topic_candidates(source=None, status=None, limit=50, offset=0):
+    q = "SELECT * FROM topic_candidates WHERE 1=1"
+    p = []
+    if source:
+        q += " AND source = ?"
+        p.append(source)
+    if status:
+        q += " AND status = ?"
+        p.append(status)
+    q += " ORDER BY heat_score DESC, fetched_at DESC LIMIT ? OFFSET ?"
+    p += [limit, offset]
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        rows = await db.execute(q, p)
+        return [dict(r) for r in await rows.fetchall()]
+
+
+async def update_topic_status(topic_id, status):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("UPDATE topic_candidates SET status=? WHERE id=?", (status, topic_id))
+        await db.commit()

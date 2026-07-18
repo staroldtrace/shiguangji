@@ -47,6 +47,9 @@
     <button class="nav-item" data-page="publish">
       <span class="nav-icon">&#128640;</span><span class="nav-text">发布管理</span>
     </button>
+    <button class="nav-item" data-page="analytics">
+      <span class="nav-icon">&#128202;</span><span class="nav-text">数据看板</span>
+    </button>
 
     <div class="sidebar-footer">
       <button class="nav-item" data-page="settings">
@@ -355,6 +358,8 @@
 
       <!-- Whispers Tab -->
       <div class="tab-content active" id="creation-whispers">
+        <!-- 选题推荐（发现端：下载/热点/对标汇聚） -->
+        <div id="radar-topics" style="margin-bottom:14px"></div>
         <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap">
           <button class="btn btn-primary btn-sm" onclick="showWhisperEditor()">+ 新灵感</button>
           <div id="category-filter" style="display:flex;gap:4px;flex-wrap:wrap"></div>
@@ -416,6 +421,30 @@
     </div>
 
     <!-- ── Page: Settings ── -->
+    <div class="page" id="page-analytics">
+      <div style="display:flex;gap:8px;margin-bottom:16px;align-items:center;flex-wrap:wrap">
+        <h2 style="font-size:18px;margin:0">数据看板</h2>
+        <span style="font-size:12px;color:var(--fg3)">发布效果回收 · 爆款分析 · Soul 反哺</span>
+        <div style="margin-left:auto;display:flex;gap:6px">
+          <button class="btn btn-ghost btn-sm" onclick="seedDemoMetrics()">灌入演示数据</button>
+          <button class="btn btn-primary btn-sm" onclick="runFindHits()">运行爆款分析</button>
+        </div>
+      </div>
+      <div class="inline-msg" id="analytics-msg"></div>
+
+      <h3 style="font-size:14px;margin:18px 0 8px">平台互动总览</h3>
+      <div id="metrics-overview" class="card-grid"></div>
+
+      <h3 style="font-size:14px;margin:18px 0 8px">爆款列表</h3>
+      <div id="hits-list" class="card-grid"></div>
+
+      <h3 style="font-size:14px;margin:18px 0 8px">平台 Soul 状态</h3>
+      <div id="souls-list" class="card-grid"></div>
+
+      <h3 style="font-size:14px;margin:18px 0 8px">爆款特征</h3>
+      <div id="patterns-list" class="card-grid"></div>
+    </div>
+
     <div class="page" id="page-settings">
       <div class="page-header">
         <h2>&#9881; 设置</h2>
@@ -829,5 +858,6 @@
 <script src="/static/js/reader.js?v=120"></script>
 <script src="/static/js/creation.js?v=120"></script>
 <script src="/static/js/publish.js?v=120"></script>
+<script src="/static/js/analytics.js?v=120"></script>
 </body>
 </html>

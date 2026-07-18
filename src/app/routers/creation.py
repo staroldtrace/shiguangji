@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 import database as db
 import soul_analyzer as sa
+from souls import updater as soul_updater
 
 logger = logging.getLogger("shiguangji")
 
@@ -347,6 +348,12 @@ async def generate_draft_pipeline(payload: dict, request: Request):
         # ── 4. 构建提示词 ──
         themes_str = "、".join(themes)
         prompts = sa.build_prompt(style, combined, mood, themes_str, aesthetic, platform)
+
+        # ── 4.5 注入平台 Soul（爆款规律反哺生成）──
+        # 读取该平台由爆款分析动态更新的 tone + auto_rules，叠加到 system_prompt
+        soul_extra = await soul_updater.build_soul_system_prompt(platform)
+        if soul_extra:
+            prompts["system_prompt"] = (prompts["system_prompt"] + "\n\n" + soul_extra).strip()
 
         # ── 5. 生成标题 ──
         title = payload.get("title", "")
