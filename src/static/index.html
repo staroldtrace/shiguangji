@@ -6,7 +6,8 @@
 <title>拾光集</title>
 <link rel="stylesheet" href="/static/css/style.css">
 <script src="/static/vis-network.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/epub.js/0.3.93/epub.min.js"></script>
+<script src="/static/jszip.min.js"></script>
+<script src="/static/epub.min.js"></script>
 </head>
 <body>
 <div class="app">
@@ -486,6 +487,39 @@
       </div>
 
       <div class="settings-section">
+        <h3>&#129302; AI 设置</h3>
+        <div class="form-row">
+          <label>AI 服务商</label>
+          <select id="set-ai-provider" style="width:100%" onchange="toggleAiProviderFields()">
+            <option value="minimax">MiniMax</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="openrouter_minimax">OpenRouter (MiniMax)</option>
+          </select>
+        </div>
+        <div class="form-row" id="row-minimax-key">
+          <label>MiniMax API Key</label>
+          <input type="password" id="set-minimax-api-key" placeholder="sk-...">
+        </div>
+        <div class="form-row" id="row-deepseek-key" style="display:none">
+          <label>DeepSeek API Key</label>
+          <input type="password" id="set-deepseek-api-key" placeholder="sk-...">
+        </div>
+        <div class="form-row" id="row-openrouter-key" style="display:none">
+          <label>OpenRouter API Key</label>
+          <input type="password" id="set-openrouter-api-key" placeholder="sk-or-...">
+        </div>
+        <div class="form-row">
+          <label>自定义 Base URL（可选）</label>
+          <input type="text" id="set-ai-base-url" placeholder="留空使用官方默认地址">
+        </div>
+        <div class="form-row">
+          <label>自定义模型名（可选）</label>
+          <input type="text" id="set-ai-model" placeholder="留空使用默认模型">
+        </div>
+        <div class="hint">配置后，智读模块的 AI 解析、问答等功能将使用此处的 API。</div>
+      </div>
+
+      <div class="settings-section">
         <h3>&#128272; 许可证</h3>
         <div class="form-row">
           <label>当前等级</label>
@@ -788,12 +822,12 @@
 </div>
 
 <!-- ═══ Scripts (order matters: app.js first for utils) ═══ -->
-<script src="/static/js/app.js"></script>
-<script src="/static/js/download.js"></script>
-<script src="/static/js/graph.js"></script>
-<script src="/static/js/settings.js"></script>
-<script src="/static/js/reader.js"></script>
-<script src="/static/js/creation.js"></script>
-<script src="/static/js/publish.js"></script>
+<script src="/static/js/app.js?v=120"></script>
+<script src="/static/js/download.js?v=120"></script>
+<script src="/static/js/graph.js?v=120"></script>
+<script src="/static/js/settings.js?v=120"></script>
+<script src="/static/js/reader.js?v=120"></script>
+<script src="/static/js/creation.js?v=120"></script>
+<script src="/static/js/publish.js?v=120"></script>
 </body>
 </html>

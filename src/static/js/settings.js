@@ -12,6 +12,14 @@ async function loadSettingsPage() {
   setVal('set-ffmpeg', data.ffmpeg_path);
   setVal('set-output-template', data.output_template || '${日期}-${视频标题}');
   updateTemplatePreview();
+  // AI settings
+  setVal('set-ai-provider', data.ai_provider || 'minimax');
+  setVal('set-minimax-api-key', data.minimax_api_key);
+  setVal('set-deepseek-api-key', data.deepseek_api_key);
+  setVal('set-openrouter-api-key', data.openrouter_api_key);
+  setVal('set-ai-base-url', data.ai_base_url);
+  setVal('set-ai-model', data.ai_model);
+  toggleAiProviderFields();
 }
 
 async function saveSettings() {
@@ -26,6 +34,12 @@ async function saveSettings() {
       cookie_file: document.getElementById('set-cookie').value,
       ffmpeg_path: document.getElementById('set-ffmpeg').value,
       output_template: document.getElementById('set-output-template').value,
+      ai_provider: document.getElementById('set-ai-provider').value,
+      minimax_api_key: document.getElementById('set-minimax-api-key').value,
+      deepseek_api_key: document.getElementById('set-deepseek-api-key').value,
+      openrouter_api_key: document.getElementById('set-openrouter-api-key').value,
+      ai_base_url: document.getElementById('set-ai-base-url').value,
+      ai_model: document.getElementById('set-ai-model').value,
     }
   });
   showMsg('settings-msg', '设置已保存', 'success');
@@ -154,4 +168,13 @@ function updateTemplatePreview() {
   }
   if (!result.includes('.')) result += '.m4a';
   preview.textContent = '预览: ' + result;
+}
+
+/* ─── AI Provider Toggle ──────────────────────────── */
+function toggleAiProviderFields() {
+  const provider = document.getElementById('set-ai-provider')?.value || 'minimax';
+  const show = (id, visible) => { const el = document.getElementById(id); if (el) el.style.display = visible ? '' : 'none'; };
+  show('row-minimax-key', provider === 'minimax');
+  show('row-deepseek-key', provider === 'deepseek');
+  show('row-openrouter-key', provider === 'openrouter_minimax');
 }

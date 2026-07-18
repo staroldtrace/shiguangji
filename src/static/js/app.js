@@ -32,11 +32,17 @@ function connectWs() {
 
 /* ─── API Helper ─────────────────────────────────────── */
 async function api(url, opts = {}) {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
+  const isFormData = opts.body instanceof FormData;
+  const fetchOpts = {
     ...opts,
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
+    body: opts.body
+      ? (isFormData ? opts.body : JSON.stringify(opts.body))
+      : undefined,
+  };
+  if (!isFormData) {
+    fetchOpts.headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  }
+  const res = await fetch(url, fetchOpts);
   const ct = res.headers.get('content-type') || '';
   if (ct.includes('application/json')) {
     const data = await res.json();

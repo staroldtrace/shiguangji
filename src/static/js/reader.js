@@ -65,18 +65,33 @@ function importBook() {
   const file = input.files[0];
   const fd = new FormData();
   fd.append('file', file);
-  showMsg('reader-msg', '正在导入...', 'info');
+  showMsg('reader-msg', '正在导入书籍...', 'info');
+
   fetch('/api/reader/books/import', { method: 'POST', body: fd })
     .then(r => r.json())
-    .then(data => {
+    .then(async data => {
       if (data.ok !== false && data.book_id) {
-        showMsg('reader-msg', `导入成功：${data.title}`, 'success');
+        showMsg('reader-msg', `导入成功，正在进行 AI 解析...`, 'info');
+        try {
+          const parseRes = await api(`/api/reader/books/${data.book_id}/parse`, {
+            method: 'POST',
+            body: { template_id: 1 }
+          });
+          if (parseRes.ok) {
+            showMsg('reader-msg', `《${data.title}》导入并解析完成`, 'success');
+            autoHideMsg('reader-msg', 'success');
+          } else {
+            showMsg('reader-msg', `《${data.title}》导入成功，但 AI 解析失败：${parseRes.error || '请检查 AI 设置'}`, 'warning');
+          }
+        } catch (e) {
+          showMsg('reader-msg', `《${data.title}》导入成功，但 AI 解析失败`, 'warning');
+        }
       } else {
         showMsg('reader-msg', `导入失败：${data.error || '未知错误'}`, 'error');
       }
       loadBookshelf();
     })
-    .catch(() => showMsg('reader-msg', '导入失败', 'error'));
+    .catch(() => showMsg('reader-msg', '导入请求失败', 'error'));
 }
 
 async function deleteBook(bookId) {
