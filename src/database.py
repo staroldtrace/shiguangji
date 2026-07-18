@@ -191,6 +191,83 @@ async def init_db():
         """)
         await db.execute("CREATE INDEX IF NOT EXISTS idx_reading_sessions_book ON reading_sessions(book_id)")
 
+        # ── Smart Reader (智读) 扩展表 ──
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS parse_templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                description TEXT DEFAULT '',
+                system_prompt TEXT NOT NULL,
+                is_builtin INTEGER DEFAULT 0,
+                created_at REAL
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS parse_results (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+                template_id INTEGER NOT NULL REFERENCES parse_templates(id) ON DELETE CASCADE,
+                result_text TEXT NOT NULL,
+                token_usage TEXT DEFAULT '{}',
+                created_at REAL
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS chat_conversations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+                title TEXT DEFAULT '',
+                messages TEXT DEFAULT '[]',
+                created_at REAL,
+                updated_at REAL
+            )
+        """)
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_chat_conv_book ON chat_conversations(book_id)")
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS vocab_annotations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+                word TEXT NOT NULL,
+                phonetic TEXT DEFAULT '',
+                meaning TEXT DEFAULT '',
+                level TEXT DEFAULT '',
+                chapter TEXT DEFAULT '',
+                created_at REAL,
+                UNIQUE(book_id, word)
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS book_comments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+                chapter TEXT DEFAULT '',
+                content TEXT NOT NULL,
+                parent_id INTEGER DEFAULT NULL,
+                created_at REAL,
+                updated_at REAL
+            )
+        """)
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_book_comments_book ON book_comments(book_id)")
+
+        # 预置 5 种智读解析模板
+        _seed_parse_templates = [
+            ("全书摘要", "提炼全书核心内容与主要观点",
+             "你是一位专业的书籍分析师。请根据以下书籍内容，撰写一份结构化的全书摘要。包括：1) 书籍概述（一段话概括）2) 核心论点/主题 3) 各章节要点提炼 4) 关键结论与启示。\n\n书名：{title}\n作者：{author}\n\n书籍内容：\n{content}"),
+            ("章节逐章分析", "逐章梳理每章的核心内容与逻辑关系",
+             "你是一位专业的书籍分析师。请对以下书籍内容逐章进行分析。对每一章，提供：1) 章节标题/编号 2) 核心内容概述（2-3句话）3) 关键概念或论点 4) 与前后章节的逻辑关系。\n\n书名：{title}\n作者：{author}\n\n书籍内容：\n{content}"),
+            ("关键概念提取", "提取书中的核心概念、术语和定义",
+             "你是一位专业的知识整理师。请从以下书籍内容中提取所有关键概念、专业术语和重要定义。对每个概念，提供：1) 概念名称 2) 定义/解释 3) 在书中的上下文 4) 与其他概念的关联。按重要性排序。\n\n书名：{title}\n作者：{author}\n\n书籍内容：\n{content}"),
+            ("人物关系梳理", "分析书中人物及其关系网络",
+             "你是一位专业的文学分析师。请从以下书籍内容中梳理所有重要人物及其关系。对每个人物，提供：1) 人物简介 2) 主要事件/作用 3) 与其他人物的关系（亲属/朋友/对手等）4) 性格特征。最后画一个人物关系总结。\n\n书名：{title}\n作者：{author}\n\n书籍内容：\n{content}"),
+            ("主题与论点分析", "深度分析书籍的核心主题、论证结构和写作手法",
+             "你是一位资深的文学评论家。请对以下书籍进行深度分析：1) 核心主题及其展开方式 2) 作者的论证结构和逻辑链 3) 主要写作手法和修辞技巧 4) 隐含的价值观和立场 5) 与同类作品的比较视角。\n\n书名：{title}\n作者：{author}\n\n书籍内容：\n{content}"),
+        ]
+        for name, desc, prompt, in _seed_parse_templates:
+            await db.execute(
+                "INSERT OR IGNORE INTO parse_templates (name, description, system_prompt, is_builtin, created_at) VALUES (?,?,?,?,?)",
+                (name, desc, prompt, 1, time.time()),
+            )
+
         # ── Creation 表 ──
         await db.execute("""
             CREATE TABLE IF NOT EXISTS whispers (
@@ -910,6 +987,328 @@ async def get_reading_stats(book_id=None, days=30):
             "streak": streak,
             "sessions": sessions[-20:],
         }
+
+
+# ─── Smart Reader (智读) ─────────────────────────────────
+
+# -- 解析模板 --
+
+async def get_parse_templates():
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        rows = await db.execute("SELECT * FROM parse_templates ORDER BY is_builtin DESC, id")
+        return [dict(r) for r in await rows.fetchall()]
+
+
+async def get_parse_template(template_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        row = await db.execute("SELECT * FROM parse_templates WHERE id = ?", (template_id,))
+        r = await row.fetchone()
+        return dict(r) if r else None
+
+
+async def add_parse_template(name, system_prompt, description="", is_builtin=0):
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT INTO parse_templates (name, description, system_prompt, is_builtin, created_at) VALUES (?,?,?,?,?)",
+            (name, description, system_prompt, is_builtin, now),
+        )
+        await db.commit()
+        return cur.lastrowid
+
+
+async def update_parse_template(template_id, **kwargs):
+    sets = ", ".join(f"{k} = ?" for k in kwargs)
+    vals = list(kwargs.values()) + [template_id]
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(f"UPDATE parse_templates SET {sets} WHERE id = ?", vals)
+        await db.commit()
+
+
+async def delete_parse_template(template_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM parse_templates WHERE id = ? AND is_builtin = 0", (template_id,))
+        await db.commit()
+
+
+# -- 解析结果 --
+
+async def add_parse_result(book_id, template_id, result_text, token_usage=None):
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT INTO parse_results (book_id, template_id, result_text, token_usage, created_at) VALUES (?,?,?,?,?)",
+            (book_id, template_id, result_text, json.dumps(token_usage or {}, ensure_ascii=False), now),
+        )
+        await db.commit()
+        return cur.lastrowid
+
+
+async def get_parse_results(book_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        rows = await db.execute(
+            "SELECT pr.*, pt.name as template_name FROM parse_results pr JOIN parse_templates pt ON pr.template_id = pt.id WHERE pr.book_id = ? ORDER BY pr.created_at DESC",
+            (book_id,),
+        )
+        results = [dict(r) for r in await rows.fetchall()]
+        for r in results:
+            r["token_usage"] = json.loads(r.get("token_usage") or "{}")
+        return results
+
+
+async def delete_parse_result(result_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM parse_results WHERE id = ?", (result_id,))
+        await db.commit()
+
+
+# -- 对话历史 --
+
+async def add_chat_conversation(book_id, title=""):
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT INTO chat_conversations (book_id, title, messages, created_at, updated_at) VALUES (?,?,?,?,?)",
+            (book_id, title, "[]", now, now),
+        )
+        await db.commit()
+        return cur.lastrowid
+
+
+async def get_chat_conversations(book_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        rows = await db.execute(
+            "SELECT id, book_id, title, created_at, updated_at FROM chat_conversations WHERE book_id = ? ORDER BY updated_at DESC",
+            (book_id,),
+        )
+        return [dict(r) for r in await rows.fetchall()]
+
+
+async def get_chat_conversation(conv_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        row = await db.execute("SELECT * FROM chat_conversations WHERE id = ?", (conv_id,))
+        r = await row.fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["messages"] = json.loads(d.get("messages") or "[]")
+        return d
+
+
+async def update_chat_messages(conv_id, messages):
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "UPDATE chat_conversations SET messages = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(messages, ensure_ascii=False), now, conv_id),
+        )
+        await db.commit()
+
+
+async def update_chat_title(conv_id, title):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("UPDATE chat_conversations SET title = ? WHERE id = ?", (title, conv_id))
+        await db.commit()
+
+
+async def delete_chat_conversation(conv_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM chat_conversations WHERE id = ?", (conv_id,))
+        await db.commit()
+
+
+# -- 难词标注 --
+
+async def add_vocab_annotation(book_id, word, phonetic="", meaning="", level="", chapter=""):
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        try:
+            cur = await db.execute(
+                "INSERT OR IGNORE INTO vocab_annotations (book_id, word, phonetic, meaning, level, chapter, created_at) VALUES (?,?,?,?,?,?,?)",
+                (book_id, word, phonetic, meaning, level, chapter, now),
+            )
+            await db.commit()
+            return cur.lastrowid
+        except Exception:
+            return None
+
+
+async def add_vocab_annotations_batch(book_id, annotations):
+    """批量插入难词标注, annotations = [{word, phonetic, meaning, level, chapter}]"""
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.executemany(
+            "INSERT OR IGNORE INTO vocab_annotations (book_id, word, phonetic, meaning, level, chapter, created_at) VALUES (?,?,?,?,?,?,?)",
+            [(book_id, a["word"], a.get("phonetic", ""), a.get("meaning", ""), a.get("level", ""), a.get("chapter", ""), now) for a in annotations],
+        )
+        await db.commit()
+
+
+async def get_vocab_annotations(book_id, level=None):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        if level:
+            rows = await db.execute(
+                "SELECT * FROM vocab_annotations WHERE book_id = ? AND level = ? ORDER BY word",
+                (book_id, level),
+            )
+        else:
+            rows = await db.execute(
+                "SELECT * FROM vocab_annotations WHERE book_id = ? ORDER BY word",
+                (book_id,),
+            )
+        return [dict(r) for r in await rows.fetchall()]
+
+
+async def delete_vocab_annotation(vocab_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM vocab_annotations WHERE id = ?", (vocab_id,))
+        await db.commit()
+
+
+async def delete_vocab_by_book(book_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM vocab_annotations WHERE book_id = ?", (book_id,))
+        await db.commit()
+
+
+# -- 文档评论 --
+
+async def add_book_comment(book_id, content, chapter="", parent_id=None):
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT INTO book_comments (book_id, chapter, content, parent_id, created_at, updated_at) VALUES (?,?,?,?,?,?)",
+            (book_id, chapter, content, parent_id, now, now),
+        )
+        await db.commit()
+        return cur.lastrowid
+
+
+async def get_book_comments(book_id, chapter=None):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        if chapter:
+            rows = await db.execute(
+                "SELECT * FROM book_comments WHERE book_id = ? AND chapter = ? ORDER BY created_at",
+                (book_id, chapter),
+            )
+        else:
+            rows = await db.execute(
+                "SELECT * FROM book_comments WHERE book_id = ? ORDER BY created_at",
+                (book_id,),
+            )
+        return [dict(r) for r in await rows.fetchall()]
+
+
+async def update_book_comment(comment_id, content):
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "UPDATE book_comments SET content = ?, updated_at = ? WHERE id = ?",
+            (content, now, comment_id),
+        )
+        await db.commit()
+
+
+async def delete_book_comment(comment_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM book_comments WHERE id = ?", (comment_id,))
+        await db.commit()
+
+
+# -- 导出/导入辅助 --
+
+async def export_book_data(book_id):
+    """导出某本书的全部智读数据"""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        # 书籍元信息
+        row = await db.execute("SELECT * FROM books WHERE id = ?", (book_id,))
+        book = await row.fetchone()
+        if not book:
+            return None
+        book_data = dict(book)
+        # 标注
+        rows = await db.execute("SELECT * FROM annotations WHERE book_id = ?", (book_id,))
+        annotations = [dict(r) for r in await rows.fetchall()]
+        # 对话
+        rows = await db.execute("SELECT * FROM chat_conversations WHERE book_id = ?", (book_id,))
+        convs = [dict(r) for r in await rows.fetchall()]
+        for c in convs:
+            c["messages"] = json.loads(c.get("messages") or "[]")
+        # 评论
+        rows = await db.execute("SELECT * FROM book_comments WHERE book_id = ?", (book_id,))
+        comments = [dict(r) for r in await rows.fetchall()]
+        # 词汇
+        rows = await db.execute("SELECT * FROM vocab_annotations WHERE book_id = ?", (book_id,))
+        vocab = [dict(r) for r in await rows.fetchall()]
+        # 解析结果
+        rows = await db.execute(
+            "SELECT pr.*, pt.name as template_name FROM parse_results pr JOIN parse_templates pt ON pr.template_id = pt.id WHERE pr.book_id = ?",
+            (book_id,),
+        )
+        parse_results = [dict(r) for r in await rows.fetchall()]
+        for r in parse_results:
+            r["token_usage"] = json.loads(r.get("token_usage") or "{}")
+
+        return {
+            "version": "1.0",
+            "exported_at": time.time(),
+            "book": book_data,
+            "annotations": annotations,
+            "conversations": convs,
+            "comments": comments,
+            "vocab_annotations": vocab,
+            "parse_results": parse_results,
+        }
+
+
+async def import_book_data(book_id, data):
+    """将导出的JSON数据导入到指定书籍"""
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        # 导入标注
+        for a in data.get("annotations", []):
+            await db.execute(
+                "INSERT INTO annotations (book_id, chapter, cfi_range, type, content, color, created_at) VALUES (?,?,?,?,?,?,?)",
+                (book_id, a.get("chapter", ""), a.get("cfi_range", ""), a["type"], a.get("content", ""), a.get("color", "#fdcb6e"), a.get("created_at", now)),
+            )
+        # 导入对话
+        for c in data.get("conversations", []):
+            msgs = c.get("messages", [])
+            await db.execute(
+                "INSERT INTO chat_conversations (book_id, title, messages, created_at, updated_at) VALUES (?,?,?,?,?)",
+                (book_id, c.get("title", ""), json.dumps(msgs, ensure_ascii=False), c.get("created_at", now), c.get("updated_at", now)),
+            )
+        # 导入评论
+        for cm in data.get("comments", []):
+            await db.execute(
+                "INSERT INTO book_comments (book_id, chapter, content, parent_id, created_at, updated_at) VALUES (?,?,?,?,?,?)",
+                (book_id, cm.get("chapter", ""), cm["content"], cm.get("parent_id"), cm.get("created_at", now), cm.get("updated_at", now)),
+            )
+        # 导入词汇
+        for v in data.get("vocab_annotations", []):
+            await db.execute(
+                "INSERT OR IGNORE INTO vocab_annotations (book_id, word, phonetic, meaning, level, chapter, created_at) VALUES (?,?,?,?,?,?,?)",
+                (book_id, v["word"], v.get("phonetic", ""), v.get("meaning", ""), v.get("level", ""), v.get("chapter", ""), v.get("created_at", now)),
+            )
+        # 导入解析结果 (需匹配模板ID)
+        for pr in data.get("parse_results", []):
+            # 按模板名查找当前系统中的模板ID
+            row = await db.execute("SELECT id FROM parse_templates WHERE name = ?", (pr.get("template_name", ""),))
+            tpl = await row.fetchone()
+            if tpl:
+                await db.execute(
+                    "INSERT INTO parse_results (book_id, template_id, result_text, token_usage, created_at) VALUES (?,?,?,?,?)",
+                    (book_id, tpl[0], pr["result_text"], json.dumps(pr.get("token_usage", {}), ensure_ascii=False), pr.get("created_at", now)),
+                )
+        await db.commit()
 
 
 # ─── Creation ─────────────────────────────────────────────

@@ -248,7 +248,7 @@
       </div>
 
       <!-- Reader View (hidden by default) -->
-      <div id="reader-view" style="display:none;height:calc(100vh - 48px);display:none;flex-direction:column">
+      <div id="reader-view" style="display:none;height:calc(100vh - 48px);flex-direction:column">
         <div style="display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:8px">
           <button class="btn btn-ghost btn-sm" onclick="closeReader()">&larr; 返回</button>
           <h3 id="reader-book-title" style="flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></h3>
@@ -256,14 +256,22 @@
           <button class="icon-btn" onclick="prevPage()" style="width:30px;height:30px">&larr;</button>
           <button class="icon-btn" onclick="nextPage()" style="width:30px;height:30px">&rarr;</button>
           <span id="reader-progress-text" style="font-size:11px;color:var(--fg3)"></span>
+          <button class="btn btn-ghost btn-sm" onclick="exportBookData()" title="导出智读数据">&#128229; 导出</button>
+          <button class="btn btn-ghost btn-sm" onclick="document.getElementById('import-data-input').click()" title="导入智读数据">&#128228; 导入</button>
+          <input type="file" id="import-data-input" accept=".json" style="display:none" onchange="importBookData()">
         </div>
         <div style="display:flex;flex:1;gap:8px;overflow:hidden">
           <div id="epub-viewer" style="flex:1;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius);background:#fff"></div>
           <div class="reader-side-panel" id="reader-side-panel">
-            <div class="tab-bar">
-              <button class="tab-btn active" onclick="switchReaderTab('annotations')">批注</button>
-              <button class="tab-btn" onclick="switchReaderTab('chat')">AI 对话</button>
+            <div class="tab-bar" style="flex-wrap:wrap">
+              <button class="tab-btn active" id="rtab-annotations" onclick="switchReaderTab('annotations')">批注</button>
+              <button class="tab-btn" id="rtab-parse" onclick="switchReaderTab('parse')">解析</button>
+              <button class="tab-btn" id="rtab-chat" onclick="switchReaderTab('chat')">对话</button>
+              <button class="tab-btn" id="rtab-vocab" onclick="switchReaderTab('vocab')">词汇</button>
+              <button class="tab-btn" id="rtab-comments" onclick="switchReaderTab('comments')">评论</button>
             </div>
+
+            <!-- 批注 Tab -->
             <div class="tab-content active" id="tab-annotations">
               <div style="display:flex;gap:4px;margin-bottom:8px">
                 <button class="btn btn-ghost btn-sm" onclick="addAnnotation('highlight')" title="高亮">&#128399;</button>
@@ -272,13 +280,60 @@
               </div>
               <div id="annotation-list" style="flex:1;overflow-y:auto"></div>
             </div>
+
+            <!-- AI 解析 Tab -->
+            <div class="tab-content" id="tab-parse">
+              <div style="margin-bottom:8px">
+                <select id="parse-template-select" style="width:100%;font-size:12px;margin-bottom:6px"></select>
+                <button class="btn btn-primary btn-sm" onclick="parseBookWithTemplate()" style="width:100%">&#9889; 开始 AI 解析</button>
+              </div>
+              <div id="parse-results-list" style="flex:1;overflow-y:auto"></div>
+            </div>
+
+            <!-- AI 对话 Tab -->
             <div class="tab-content" id="tab-chat">
+              <div style="display:flex;gap:4px;margin-bottom:6px;align-items:center">
+                <select id="chat-conv-select" style="flex:1;font-size:12px" onchange="onConversationChange()"></select>
+                <button class="btn btn-ghost btn-sm" onclick="newConversation()" title="新建对话">+</button>
+                <button class="btn btn-ghost btn-sm" onclick="deleteConversation()" title="删除对话">&times;</button>
+              </div>
               <div id="chat-messages" style="flex:1;overflow-y:auto;margin-bottom:8px"></div>
               <div style="display:flex;gap:4px">
                 <input type="text" id="chat-input" class="url-input" placeholder="问我关于这本书的任何问题..." style="font-size:12px;padding:8px" onkeyup="if(event.key==='Enter')sendChatMessage()">
                 <button class="btn btn-primary btn-sm" onclick="sendChatMessage()">发送</button>
               </div>
             </div>
+
+            <!-- 词汇 Tab -->
+            <div class="tab-content" id="tab-vocab">
+              <div style="display:flex;gap:4px;margin-bottom:8px;align-items:center">
+                <select id="vocab-level-select" style="flex:1;font-size:12px">
+                  <option value="cet4">四级词汇</option>
+                  <option value="cet6" selected>六级词汇</option>
+                  <option value="kaoyan">考研词汇</option>
+                  <option value="gre">GRE 词汇</option>
+                </select>
+                <button class="btn btn-primary btn-sm" onclick="scanVocab()">&#128269; 扫描</button>
+              </div>
+              <div style="display:flex;gap:4px;margin-bottom:8px;align-items:center">
+                <span id="vocab-count" style="font-size:11px;color:var(--fg3)"></span>
+                <button class="btn btn-ghost btn-sm" onclick="toggleVocabDisplay()" style="margin-left:auto" id="vocab-toggle-btn">展开释义</button>
+              </div>
+              <div id="vocab-list" style="flex:1;overflow-y:auto"></div>
+            </div>
+
+            <!-- 评论 Tab -->
+            <div class="tab-content" id="tab-comments">
+              <div style="margin-bottom:8px">
+                <textarea id="comment-input" rows="3" placeholder="写下你的评论..." style="width:100%;font-size:12px;padding:8px;border:1px solid var(--border);border-radius:var(--radius);resize:none;margin-bottom:4px"></textarea>
+                <div style="display:flex;gap:4px">
+                  <input type="text" id="comment-chapter-input" placeholder="关联章节(可选)" style="flex:1;font-size:12px;padding:6px;border:1px solid var(--border);border-radius:var(--radius)">
+                  <button class="btn btn-primary btn-sm" onclick="addComment()">发布</button>
+                </div>
+              </div>
+              <div id="comments-list" style="flex:1;overflow-y:auto"></div>
+            </div>
+
           </div>
         </div>
       </div>
